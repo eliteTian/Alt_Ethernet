@@ -11801,7 +11801,16 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
 
     status = alt_eth_phy_reset(virtual_base,emac->instance);
     if (status != 0) { return status; }
-
+    fprintf(
+# 329 "alt_ethernet.c" 3
+           stderr
+# 329 "alt_ethernet.c"
+                 , "Hufei: correctly reset PHY\n" );
+    fflush(
+# 330 "alt_ethernet.c" 3
+          stderr
+# 330 "alt_ethernet.c"
+                );
 
     status = alt_eth_phy_config(virtual_base,emac->instance);
     if (status != 0) { return status; }
@@ -11815,14 +11824,14 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
 
 
     fprintf(
-# 342 "alt_ethernet.c" 3
+# 343 "alt_ethernet.c" 3
            stderr
-# 342 "alt_ethernet.c"
+# 343 "alt_ethernet.c"
                  , "Hufei: phy routines done\n" );
     fflush(
-# 343 "alt_ethernet.c" 3
+# 344 "alt_ethernet.c" 3
           stderr
-# 343 "alt_ethernet.c"
+# 344 "alt_ethernet.c"
                 );
 
     (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)((void *) ((((char *) ((Alt_Emac_Addr[emac->instance]))) + 0x0))) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) = ((tmpreg | 0x00010000 )))
@@ -11873,7 +11882,7 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
      alt_eth_dma_set_irq_reg(virtual_base,interrupt_mask, ALT_ETH_ENABLE, emac->instance);
 
 
-     if ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Addr[emac->instance]))) + 0x2c)))) != 0))))))))
+     if ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&((uint32_t)(((void *) ((((char *) ((Alt_Emac_Addr[emac->instance]))) + 0x2c)))))))))))) != 0)
      {
         return (-1);
      }
@@ -12461,7 +12470,7 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
 
 
     if (last) { tx_desc->status |= ( ((uint32_t)0x20000000) | ((uint32_t)0x40000000)); }
-# 991 "alt_ethernet.c"
+# 992 "alt_ethernet.c"
     if (last) { index = emac->tx_current_desc_number; }
 
 
@@ -12520,7 +12529,7 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
     uint32_t size=0,rx_search_desc_number,packet_end=0,packet_start=0,wrap,i;
 
     if (emac->instance > 2) { return (-1); }
-# 1062 "alt_ethernet.c"
+# 1063 "alt_ethernet.c"
     rx_search_desc_number=emac->rx_processed_desc_number;
     wrap=rx_search_desc_number;
     desc=&emac->rx_desc_ring[rx_search_desc_number];

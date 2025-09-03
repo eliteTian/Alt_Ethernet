@@ -40,6 +40,8 @@
 #include "hps.h"
 #include "alt_printf.h"
 
+#define ALT_DEBUG_ETHERNET
+
 #ifdef ALT_DEBUG_ETHERNET
     #define dprintf printf
 #else
@@ -109,22 +111,23 @@ ALT_STATUS_CODE alt_eth_phy_config(void* virtual_base, uint32_t emac_instance)
     
 #ifdef ALT_DEBUG_ETHERNET
     alt_eth_phy_read_register_extended(virtual_base, emac_instance, PHY_MMD_DEV_ADDR_02, PHY_CONTROL_PAD_SKEW_REG, &rdval);
-    dprintf("skew reg 0x%x 0x%x\n",PHY_CONTROL_PAD_SKEW_REG,rdval);
-    
+    fprintf(stderr,"skew reg 0x%x 0x%x\n",PHY_CONTROL_PAD_SKEW_REG,rdval);
+    fflush(stderr);    
     alt_eth_phy_read_register_extended(virtual_base, emac_instance, PHY_MMD_DEV_ADDR_02, PHY_CLK_PAD_SKEW_REG, &rdval);
-    dprintf("skew reg 0x%x 0x%x\n",PHY_CLK_PAD_SKEW_REG,rdval);
-      
+    fprintf(stderr,"skew reg 0x%x 0x%x\n",PHY_CLK_PAD_SKEW_REG,rdval);
+     fflush(stderr);         
     alt_eth_phy_read_register_extended(virtual_base, emac_instance, PHY_MMD_DEV_ADDR_02, PHY_RX_DATA_PAD_SKEW_REG, &rdval);
-    dprintf("skew reg 0x%x 0x%x\n",PHY_RX_DATA_PAD_SKEW_REG,rdval);
-    
+    fprintf(stderr,"skew reg 0x%x 0x%x\n",PHY_RX_DATA_PAD_SKEW_REG,rdval);
+        fflush(stderr);    
     alt_eth_phy_read_register_extended(virtual_base, emac_instance, PHY_MMD_DEV_ADDR_02, PHY_TX_DATA_PAD_SKEW_REG,&rdval);
-    dprintf("skew reg 0x%x 0x%x\n",PHY_TX_DATA_PAD_SKEW_REG,rdval);;
-
+    fprintf(stderr,"skew reg 0x%x 0x%x\n",PHY_TX_DATA_PAD_SKEW_REG,rdval);;
+    fflush(stderr);    
     alt_eth_phy_read_register_extended(virtual_base, emac_instance, PHY_MMD_DEV_ADDR_00, PHY_MMD_D0_FLP_LO_REG,&rdval);
-    dprintf("skew reg 0x%x 0x%x\n",PHY_MMD_D0_FLP_LO_REG,rdval);
-    
+    fprintf(stderr,"skew reg 0x%x 0x%x\n",PHY_MMD_D0_FLP_LO_REG,rdval);
+        fflush(stderr);    
     alt_eth_phy_read_register_extended(virtual_base, emac_instance, PHY_MMD_DEV_ADDR_00, PHY_MMD_D0_FLP_HI_REG,&rdval);
-    dprintf("skew reg 0x%x 0x%x\n",PHY_MMD_D0_FLP_HI_REG,rdval);   
+    fprintf(stderr,"skew reg 0x%x 0x%x\n",PHY_MMD_D0_FLP_HI_REG,rdval); 
+    fflush(stderr);    
 #endif  /* ALT_DEBUG_ETHERNET */
        
     /* Check PHY Status if auto-negotiation is supported */
@@ -158,11 +161,11 @@ ALT_STATUS_CODE alt_eth_phy_config(void* virtual_base, uint32_t emac_instance)
     /* Return ERROR in case of timeout */
     if ((timeout == PHY_READ_TO) || (rc==ALT_E_ERROR))
     {
-        dprintf("Error Link Down\n");
+        fprintf(stderr,"Error Link Down\n");
         return ALT_E_ERROR;
     }
-    dprintf("Link is up!\n");
- 
+    fprintf(stderr,"Link is up!\n");
+    fflush(stderr); 
     /* Configure the PHY for AutoNegotiate */
     rc = alt_eth_phy_read_register(virtual_base, emac_instance, PHY_BCR, &rdval);  
     if (rc==ALT_E_ERROR) { return rc; }
@@ -184,11 +187,11 @@ ALT_STATUS_CODE alt_eth_phy_config(void* virtual_base, uint32_t emac_instance)
     if ((timeout == PHY_READ_TO) || (rc==ALT_E_ERROR))
     {
         alt_eth_phy_read_register(virtual_base, emac_instance, PHY_BSR, &rdval);
-        dprintf("Error Auto Negotiation: Status reg = 0x%x\n",rdval);
+        fprintf(stderr,"Error Auto Negotiation: Status reg = 0x%x\n",rdval);
         return ALT_E_ERROR;
     }
-    dprintf("Auto Negotiation Complete! \n");
-     
+    fprintf(stderr,"Auto Negotiation Complete! \n");
+    fflush(stderr);     
     return ALT_E_SUCCESS;
 } 
 
@@ -206,8 +209,18 @@ ALT_STATUS_CODE alt_eth_phy_reset(void* virtual_base, uint32_t emac_instance)
         /* Return ERROR in case of write timeout */
         return ALT_E_ERROR;
     }
-    fprintf(stderr,  "PHY: already in reset \n" );
+    fprintf(stderr,  "PHY: read PHY ID \n" );
     fflush(stderr);
+    for (i=0; i<8; i++){
+        
+        rc = alt_eth_phy_read_register_phy_addr_direct(virtual_base, emac_instance, i, PHY_ID1, &rdval);
+        fprintf(stderr,  "PHY: PHY ID1 value is  %d, when phy_addr is %d \n" , rdval ,i );
+        fflush(stderr);
+        
+    }
+    
+
+
 
     /* Wait for the reset to clear */
     for (i=0; i<10; i++)
@@ -275,18 +288,62 @@ ALT_STATUS_CODE alt_eth_phy_read_register(void* virtual_base, uint32_t emac_inst
     return ALT_E_SUCCESS;
 }
 
-
-ALT_STATUS_CODE alt_eth_phy_write_register(void* virtual_base,uint32_t emac_instance, uint32_t phy_reg, uint32_t phy_value)
+ALT_STATUS_CODE alt_eth_phy_read_register_phy_addr_direct(void* virtual_base,uint32_t emac_instance, uint32_t phy_addr_val, uint32_t phy_reg, uint32_t * rdval)
 {
-    fprintf(stderr, "Hufei: correctly into PHY write register\n" );
-    fflush(stderr);
     uint32_t tmpreg = 0;     
     volatile uint32_t timeout = 0;
     uint32_t phy_addr;
-    
+     
     if (emac_instance > 2) { return  ALT_E_ERROR; }    
+    phy_addr=phy_addr_val;
+
+    
+    /* Prepare the MII address register value */
+    tmpreg = 0;
+    /* Set the PHY device address */
+    tmpreg |= ALTX_EMAC_GMACGRP_GMII_ADDRESS_PA_SET(phy_addr);
+    /* Set the PHY register address */
+    tmpreg |= ALTX_EMAC_GMACGRP_GMII_ADDRESS_GR_SET(phy_reg);
+    /* Set the read mode */
+    tmpreg &= ALTX_EMAC_GMACGRP_GMII_ADDRESS_GW_CLR_MSK;
+    /* Set the clock divider */
+    tmpreg |= ALTX_EMAC_GMACGRP_GMII_ADDRESS_CR_SET(ALTX_EMAC_GMACGRP_GMII_ADDRESS_CR_E_DIV102);
+    /* Set the MII Busy bit */
+    tmpreg |= ALTX_EMAC_GMACGRP_GMII_ADDRESS_GB_SET(ALTX_EMAC_GMACGRP_GMII_ADDRESS_GB_SET_MSK);
+    /* Write the result value into the MII Address register */
+    alt_write_wordv(virtual_base, (uint32_t)ALTX_EMAC_GMACGRP_GMII_ADDRESS_ADDR(Alt_Emac_Addr[emac_instance])& ( uint32_t )( HW_REGS_MASK ), tmpreg & 0xffff);
+    
+    /* Check the Busy flag */
+    do
+    {
+        timeout++;
+        tmpreg = alt_read_wordv(virtual_base, ( uint32_t )(ALTX_EMAC_GMACGRP_GMII_ADDRESS_ADDR(Alt_Emac_Addr[emac_instance]))& ( uint32_t )( HW_REGS_MASK ));
+    } while ((tmpreg & ALTX_EMAC_GMACGRP_GMII_ADDRESS_GB_SET_MSK) && (timeout < PHY_READ_TO));
+    
+    /* Return ERROR in case of timeout */
+    if (timeout == PHY_READ_TO)
+    {
+        return ALT_E_ERROR;
+    }
+    
+    /* Return data register value */
+    *rdval = alt_read_wordv(virtual_base, ( uint32_t )(ALTX_EMAC_GMACGRP_GMII_DATA_ADDR(Alt_Emac_Addr[emac_instance]))& ( uint32_t )( HW_REGS_MASK ) );
+    
+    return ALT_E_SUCCESS;
+}
+
+ALT_STATUS_CODE alt_eth_phy_write_register(void* virtual_base,uint32_t emac_instance, uint32_t phy_reg, uint32_t phy_value)
+{
+    //fprintf(stderr, "Hufei: correctly into PHY write register\n" );
+    //fflush(stderr);
+    uint32_t tmpreg = 0;     
+    volatile uint32_t timeout = 0;
+    uint32_t phy_addr;
+     
+    if (emac_instance > 2) { return  ALT_E_ERROR; }
     
     phy_addr=Phy_Addr[emac_instance];
+    
      
     /* Prepare the MII address register value */
     tmpreg = 0;
@@ -310,6 +367,9 @@ ALT_STATUS_CODE alt_eth_phy_write_register(void* virtual_base,uint32_t emac_inst
     {
         timeout++;
         tmpreg = alt_read_wordv(virtual_base,(( uint32_t )(ALTX_EMAC_GMACGRP_GMII_ADDRESS_ADDR(Alt_Emac_Addr[emac_instance]))& ( uint32_t )( HW_REGS_MASK )));
+        //fprintf(stderr, "Hufei: PHY check busy flag and timeout, read value is %x\n", tmpreg );
+        //fflush(stderr);
+
     } while ((tmpreg & ALTX_EMAC_GMACGRP_GMII_ADDRESS_GB_SET_MSK) && (timeout < PHY_WRITE_TO));
 
     
@@ -321,8 +381,8 @@ ALT_STATUS_CODE alt_eth_phy_write_register(void* virtual_base,uint32_t emac_inst
         fflush(stderr);
         return ALT_E_ERROR;
     }
-        fprintf(stderr, "Hufei: PHY register write successful\n" );
-        fflush(stderr);
+        //fprintf(stderr, "Hufei: PHY register write successful\n" );
+        //fflush(stderr);
 
     /* Return SUCCESS */
     return ALT_E_SUCCESS;  

@@ -57,7 +57,7 @@ extern "C"
 /* Within a phy, there are some parameters that may change based upon the devkit or board. 
    This file supports the S10 DevKit.   The parameters which may change based on board follow: */
 #define EMAC0_PHY_ADDRESS               (0)
-#define EMAC1_PHY_ADDRESS               (4)   /* no phy */
+#define EMAC1_PHY_ADDRESS               (1)   /* no phy */
 #define EMAC2_PHY_ADDRESS               (0)   /* no phy */ 
 
 /* Micrel KSZ9031 Extended registers */           
@@ -176,6 +176,7 @@ ALT_STATUS_CODE alt_eth_phy_write_register(void* virtual_base,uint32_t emac_inst
  * \retval      ALT_E_ERROR     The operation failed.
  */
 ALT_STATUS_CODE alt_eth_phy_read_register(void* virtual_base,uint32_t emac_instance, uint32_t phy_reg, uint32_t * rdval);
+ALT_STATUS_CODE alt_eth_phy_read_register_phy_addr_direct(void* virtual_base, uint32_t emac_instance, uint32_t phy_addr_val, uint32_t phy_reg, uint32_t * rdval );
 
 /******************************************************************************/
 /*!

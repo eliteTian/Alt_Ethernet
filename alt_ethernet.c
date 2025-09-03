@@ -58,6 +58,14 @@ const void * Alt_Emac_Addr[] = {
     ALT_EMAC0_ADDR,
     ALT_EMAC1_ADDR
 };
+
+const void * Alt_Emac_Dma_Grp_Addr[] = {
+    ALT_EMAC0_DMAGRP_ADDR,
+    ALT_EMAC1_DMAGRP_ADDR
+};
+
+
+
 //
 //static const void * Alt_Sysmgr_Emac_Addr[] = {
 //    ALTX_SYSMGR_CORE_EMAC0_ADDR,
@@ -331,10 +339,13 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
     /* Configure the PHY */
     status = alt_eth_phy_config(virtual_base,emac->instance);
     if (status != ALT_E_SUCCESS) { return status; }    
-      
+    fprintf(stderr, "Hufei: correctly configured  PHY\n" );
+    fflush(stderr);         
     /* Reset the Ethernet */
     status = alt_eth_software_reset(virtual_base,emac->instance);
     if (status != ALT_E_SUCCESS) { return status; }    
+    fprintf(stderr, "Hufei: correctly reset ethernet software\n" );
+    fflush(stderr);
         
     /* note: this does not mean Enhanced Descriptor Format which is always used in A10/S10 */
     #ifdef USE_ALTERNATE_DESCRIPTOR_SIZE          
@@ -693,16 +704,25 @@ void alt_eth_mac_get_mac_addr(void* virtual_base,uint8_t *address, uint32_t inst
 alt_eth_set_reset_state_t alt_eth_get_software_reset_status(void* virtual_base, uint32_t instance)
 {
     alt_eth_set_reset_state_t bitstatus = ALT_ETH_RESET;
+    uint32_t rval;
+    uint32_t reg_addr;
     
     if (instance > 2) { return bitstatus; }    
+    rval = alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_BUS_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))));
+    reg_addr = ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_BUS_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance]));
     
-    if(ALTX_EMAC_DMAGRP_BUS_MODE_SWR_GET(alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_BUS_MODE_ADDR(Alt_Emac_Addr[instance]))))))
+    if(ALTX_EMAC_DMAGRP_BUS_MODE_SWR_GET(alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_BUS_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))))))
     {
         bitstatus = ALT_ETH_SET;
+        fprintf(stderr, "SW reset status: still in set mode %x at reg_addr %x\n",rval, reg_addr );
+        fflush(stderr);
     }
     else
     {
         bitstatus = ALT_ETH_RESET;
+        fprintf(stderr, "SW reset status: in reset mode %x at reg_addr %x\n",rval, reg_addr );
+        fflush(stderr);
+        
     }
     
     return bitstatus;
@@ -716,7 +736,7 @@ ALT_STATUS_CODE alt_eth_software_reset(void* virtual_base, uint32_t instance)
     
     /* Set the SWR bit: resets all MAC subsystem internal registers and logic */
     /* After reset all the registers holds their respective reset values */
-    alt_setbits_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_BUS_MODE_ADDR(Alt_Emac_Addr[instance]))), 
+    alt_setbits_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_BUS_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))), 
                      ALTX_EMAC_DMAGRP_BUS_MODE_SWR_SET_MSK);
                         
     /* Wait for the software reset to clear */
@@ -728,7 +748,8 @@ ALT_STATUS_CODE alt_eth_software_reset(void* virtual_base, uint32_t instance)
             break;
         }
     }
-    
+    fprintf(stderr,  "Software Reset: loop time i is %d \n" , i );
+    fflush(stderr);
     if (i==10) { return ALT_E_ERROR; }
     
     return ALT_E_SUCCESS;
