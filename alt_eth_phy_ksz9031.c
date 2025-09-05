@@ -209,15 +209,15 @@ ALT_STATUS_CODE alt_eth_phy_reset(void* virtual_base, uint32_t emac_instance)
         /* Return ERROR in case of write timeout */
         return ALT_E_ERROR;
     }
-    fprintf(stderr,  "PHY: read PHY ID \n" );
-    fflush(stderr);
-    for (i=0; i<8; i++){
-        
-        rc = alt_eth_phy_read_register_phy_addr_direct(virtual_base, emac_instance, i, PHY_ID1, &rdval);
-        fprintf(stderr,  "PHY: PHY ID1 value is  %d, when phy_addr is %d \n" , rdval ,i );
-        fflush(stderr);
-        
-    }
+    //fprintf(stderr,  "PHY: read PHY ID \n" );
+    //fflush(stderr);
+    //for (i=0; i<8; i++){
+    //    
+    //    rc = alt_eth_phy_read_register_phy_addr_direct(virtual_base, emac_instance, i, PHY_ID1, &rdval);
+    //    fprintf(stderr,  "PHY: PHY ID1 value is  %d, when phy_addr is %d \n" , rdval ,i );
+    //    fflush(stderr);
+    //    
+    //}
     
 
 

@@ -1,0 +1,5 @@
+ip link set eth0 down
+echo -n "ff702000.ethernet" > /sys/class/net/eth0/device/driver/unbind
+make clean
+make
+./hufei_hps_gpio

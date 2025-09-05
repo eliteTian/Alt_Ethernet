@@ -14,12 +14,17 @@
 #define HW_REGS_SPAN ( 0x04000000 )
 #define HW_REGS_MASK ( HW_REGS_SPAN - 1 )
 
+#define ONCHIP_RAM_BASE   0xFFFF0000
+#define ONCHIP_RAM_SPAN ( 0x00010000 )
+#define ONCHIP_RAM_MASK ( ONCHIP_RAM_SPAN - 1 )
+
+
 #define USER_IO_DIR     (0x01000000)
 #define BIT_LED         (0x01000000)
 #define BUTTON_MASK     (0x02000000)
 
 //static    alt_eth_emac_instance_t emac0, emac1;
-static    alt_eth_emac_instance_t emac1;
+//static    alt_eth_emac_instance_t emac1;
 
 int main(int argc, char **argv) {
 
@@ -42,6 +47,20 @@ int main(int argc, char **argv) {
 		close( fd );
 		return( 1 );
 	}
+
+    int dma_fd = open("/dev/mem", O_RDWR | O_SYNC);
+    void* dma_virtual_base = mmap(NULL, ONCHIP_RAM_SPAN, PROT_READ|PROT_WRITE, MAP_SHARED, dma_fd, ONCHIP_RAM_BASE);
+	if( dma_virtual_base == MAP_FAILED ) {
+		printf( "ERROR:dma mmap() failed...\n" );
+		close( fd );
+		return( 1 );
+    }
+
+    //pointer and a cast. treates this region of space as if it's the type
+    alt_eth_emac_instance_t *emac1 = (alt_eth_emac_instance_t *)dma_virtual_base;
+
+    printf( "SUCCESS: virtual_address and dma_virtual_address are 0x%08x and 0x%08x \n",( uint32_t )virtual_base, ( uint32_t )dma_virtual_base);
+
     
 	// initialize the pio controller
 	// led: set the direction of the HPS GPIO1 bits attached to LEDs to output
@@ -53,17 +72,17 @@ int main(int argc, char **argv) {
 
     stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_EMAC1_GMAC_SGMII_RGMII_SMII_CTL_STAT_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
     printf( "SUCCESS: gmac eth1 link state is 0x %x\n",stat );
-    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_EMAC0_GMAC_SGMII_RGMII_SMII_CTL_STAT_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
-    printf( "SUCCESS: gmac eth0 link state is 0x %x\n",stat );
+    //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_EMAC0_GMAC_SGMII_RGMII_SMII_CTL_STAT_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    //printf( "SUCCESS: gmac eth0 link state is 0x %x\n",stat );
 
-    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
-    printf( "SUCCESS: system manager emac group's ctrl register is 0x %x\n",stat );
+    //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    //printf( "SUCCESS: system manager emac group's ctrl register is 0x %x\n",stat );
 
-    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_L3MST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
-    printf( "SUCCESS: system manager emac group's L3MST register is 0x %x\n",stat );
+    //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_L3MST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    //printf( "SUCCESS: system manager emac group's L3MST register is 0x %x\n",stat );
 
-    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_RSTMGR_PERMODRST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
-    printf( "SUCCESS: reset manager PERMODRST is 0x %x\n",stat );
+    //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_RSTMGR_PERMODRST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    //printf( "SUCCESS: reset manager PERMODRST is 0x %x\n",stat );
 
     //alt_setbits_word( ( uint32_t )(ALT_RSTMGR_PERMODRST_ADDR) & ( uint32_t )( HW_REGS_MASK ), 0x00000001);
     
@@ -80,15 +99,32 @@ int main(int argc, char **argv) {
     //alt_eth_dma_desc_t* desp0 = &des0;
     //alt_eth_dma_desc_t* desp1 = &des1;
    // alt_eth_emac_instance_t* emacp0 = &emac0;
-    alt_eth_emac_instance_t* emacp1 = &emac1;
+   // alt_eth_emac_instance_t* emacp1 = &emac1;
     
-    printf( "pointers created and address assigned respectively, %x, %x\n",(uint32_t)(emacp1),(uint32_t)(emacp1) );
-    printf( "let's head on\n" );
+    //printf( "pointers created and address assigned respectively, %x, %x\n",(uint32_t)(emacp1),(uint32_t)(emacp1) );
+    //printf( "let's head on\n" );
+
+    uint8_t test_frame[64] = {
+        //ASUSTekCOMPU_:
+        0x24,0x4b,0xfe,0xe0,0xef,0x05,
+        //Altera_:
+        0x00,0x07,0xed,0x42,0x9a,0x48,
+        // EtherType = 0x0800 (IPv4)
+        0x08,0x00,
+        // Payload: 46 bytes filler
+        'T','e','s','t',' ','f','r','a','m','e',' ','f','r','o','m',' ',
+        'D','E','-','N','a','n','o',' ','E','M','A','C','!',' ','1','2',
+        '3','4','5','6','7','8','9','0','!','!','!','!','!','!','!','!'
+    };
+
     //emacp0->instance = 0;
-    emacp1->instance = 1;
+    emac1->instance = 1;
     //alt_eth_dma_mac_config(virtual_base , emacp0);
-    alt_eth_dma_mac_config(virtual_base , emacp1);
-   
+    alt_eth_dma_mac_config(virtual_base,dma_virtual_base, emac1);
+    //send packet
+    printf( "Hufei: get ready to send packet\n" );
+    alt_eth_send_packet(virtual_base, test_frame, 64, 1, 1, emac1);
+    printf( "Hufei: packet sent, check on wireshark\n" );
 
 
 
@@ -100,6 +136,12 @@ int main(int argc, char **argv) {
 		close( fd );
 		return( 1 );
 	}	
+	if( munmap( dma_virtual_base, ONCHIP_RAM_SPAN ) != 0 ) {
+		printf( "ERROR: dma munmap() failed...\n" );
+		close( fd );
+		return( 1 );
+	}	
+    
 	close( fd );
 	return( 0 );
 }
