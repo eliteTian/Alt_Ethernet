@@ -51,8 +51,8 @@ extern "C"
 //#define NUMBER_OF_TX_DESCRIPTORS  32
 //#define NUMBER_OF_RX_DESCRIPTORS  32
 //#define ETH_BUFFER_SIZE           1536
-#define NUMBER_OF_TX_DESCRIPTORS  4
-#define NUMBER_OF_RX_DESCRIPTORS  4
+#define NUMBER_OF_TX_DESCRIPTORS  2
+#define NUMBER_OF_RX_DESCRIPTORS  2
 #define ETH_BUFFER_SIZE           128
 typedef enum
 {
@@ -407,7 +407,7 @@ typedef struct ALT_ETH_EMAC_INSTANCE_s
     uint32_t rx_current_desc_number;
     uint32_t rx_processed_desc_number;
    
-    //ALT_INT_INTERRUPT_t irqnum; 
+    ALT_INT_INTERRUPT_t irqnum; 
     uint32_t interrupt_mask;
     uint32_t rxints;
     uint32_t txints;
@@ -450,7 +450,7 @@ void alt_eth_reset_mac(void* virtual_base, uint32_t instance);
  * \param       emac
  *              The application allocated EMAC instance structure.
  */
-void alt_eth_setup_rxdesc(void* virtual_base,alt_eth_emac_instance_t * emac);
+void alt_eth_setup_rxdesc(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac);
 
 /******************************************************************************/
 /*!
@@ -460,7 +460,7 @@ void alt_eth_setup_rxdesc(void* virtual_base,alt_eth_emac_instance_t * emac);
  * \param       emac
  *              The application allocated EMAC instance structure.
  */
-void alt_eth_setup_txdesc(void* virtual_base,alt_eth_emac_instance_t * emac);
+void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base,alt_eth_emac_instance_t * emac);
 
 /******************************************************************************/
 /*!
@@ -549,7 +549,7 @@ void  alt_eth_stop(void* virtual_base,uint32_t instance);
  * \retval      ALT_E_SUCCESS   The operation was successful.
  * \retval      ALT_E_ERROR     The operation failed.
  */
-ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance_t * emac);
+ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac);
 
 /******************************************************************************/
 /*!
@@ -570,7 +570,7 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
  * \retval      ALT_E_SUCCESS   The operation was successful.
  * \retval      ALT_E_ERROR     The operation failed.
  */
-ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac);
+ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,void* dma_virtual_base,uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac);
 
 /******************************************************************************/
 /*!
@@ -589,7 +589,7 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
  *                              Note the failure code is also used when no
  *                              packet is available from the interface.
  */
-ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac);
+ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,void* dma_virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac);
 
 /******************************************************************************/
 /*!

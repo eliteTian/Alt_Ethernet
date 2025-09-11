@@ -38,6 +38,8 @@
 
 #include "alt_rstmgr.h"
 #include "alt_sysmgr.h"
+#include "alt_clkmgr.h"
+
 #include "socal.h"
 #include "hps.h"
 //#include "alt_interrupt.h"
@@ -109,8 +111,8 @@ void alt_eth_delay(volatile uint32_t delay)
 //Hufei: This modified function can correctly toggle emac reset.Verified.
 void alt_eth_reset_mac(void* virtual_base, uint32_t instance)
 {
+    uint32_t stat;
     if (instance > 2) { return; }
-     
     /* Reset the EMAC */
     fprintf( stderr, "Hufei: ready to reset the emac\n" );
     fflush(stderr);
@@ -133,12 +135,26 @@ void alt_eth_reset_mac(void* virtual_base, uint32_t instance)
     //                  ALT_SYSMGR_EMAC_CTL_PHYSEL_1_E_RGMII);
 
     //Hufei: Use new macro
-    alt_replbits_wordv(virtual_base,
-                      ( uint32_t )ALT_SYSMGR_EMAC_CTL_ADDR & ( uint32_t )( HW_REGS_MASK ),
-                      Alt_Sysmgr_Emac_CTl_Phy_Intf_Sel_Set_Msk[instance],  
-                      ALT_SYSMGR_EMAC_CTL_PHYSEL_1_E_RGMII);               
+
+    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    fprintf( stderr, "BEFORE SETTING: system manager emac group's ctrl register is 0x %08x\n",stat );
+    fflush(stderr);
+
+    //alt_replbits_wordv(virtual_base,
+    //                  ( uint32_t )ALT_SYSMGR_EMAC_CTL_ADDR & ( uint32_t )( HW_REGS_MASK ),
+    //                  Alt_Sysmgr_Emac_CTl_Phy_Intf_Sel_Set_Msk[instance],  
+    //                  ALT_SYSMGR_EMAC_CTL_PHYSEL_1_E_RGMII); 
+    //
+    alt_write_wordv  (virtual_base, ( uint32_t )ALT_SYSMGR_EMAC_CTL_ADDR & ( uint32_t )( HW_REGS_MASK ), 0x00000006);              
+
+
     fprintf( stderr, "Hufei: emac reprogram phy mode done\n" );
-    fflush(stderr);                    
+    fflush(stderr);          
+    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    fprintf( stderr, "RIGHT AFTER SETTING: system manager emac group's ctrl register is 0x %08x\n",stat );
+    fflush(stderr);
+
+
     /* Disable the Ethernet Controller FPGA interface by clearing the emac_* bit in the fpgaintf_en_3
       register of the System Manager. */
     //Hufei: TO DO
@@ -157,18 +173,34 @@ void alt_eth_reset_mac(void* virtual_base, uint32_t instance)
     //alt_clrbits_wordv((virtual_base + ( ( uint32_t ) (ALT_RSTMGR_PERMODRST_ADDR)& ( uint32_t )( HW_REGS_MASK ))), Alt_Rstmgr_Permodrst_Emac_Set_Msk[instance]);
     alt_clrbits_wordv(virtual_base, ( uint32_t )(ALT_RSTMGR_PERMODRST_ADDR)& ( uint32_t )( HW_REGS_MASK ), Alt_Rstmgr_Permodrst_Emac_Set_Msk[instance]);
     fprintf( stderr, "Hufei: emac deassert reset\n" );
-    fflush(stderr);  
+    fflush(stderr);
+
+    //stat = alt_read_word ( virtual_base + ( ( uint32_t )( ALT_EMAC1_GMAC_VER_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+	//fprintf( stderr, "SUCCESS: gmac eth1 version is %d\n",stat );
+    //fflush(stderr);
+
+    //
+    //stat = alt_read_word ( virtual_base + ( ( uint32_t )(ALT_CLKMGR_PERPLL_EN_ADDR  ) & ( uint32_t )( HW_REGS_MASK ) ) );
+	//fprintf( stderr, "CLKmanager: clock enable status are %d\n",stat );
+    //fflush(stderr); 4095, confirmed, all1s
+
+    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    fprintf( stderr, "SUCCESS: system manager emac group's ctrl register is 0x %08x\n",stat );
+    fflush(stderr);
+    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_L3MST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    fprintf( stderr, "SUCCESS: system manager emac group's L3MST register is 0x %08x\n",stat );
+    fflush(stderr);
       
 }   
 
-void alt_eth_reinit_rxdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
+void alt_eth_reinit_rxdesc(void* virtual_base, void* dma_virtual_base, alt_eth_emac_instance_t * emac)
 {
     alt_eth_dma_set_rx_state(virtual_base,ALT_ETH_DISABLE, emac->instance); 
-    alt_eth_setup_rxdesc(virtual_base,emac);
+    alt_eth_setup_rxdesc(virtual_base,dma_virtual_base,emac);
     alt_eth_dma_set_rx_state(virtual_base,ALT_ETH_ENABLE, emac->instance); 
 }
 
-void alt_eth_setup_rxdesc(void* virtual_base, void* dma_virtual_base, alt_eth_emac_instance_t * emac)
+void alt_eth_setup_rxdesc(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac)
 {
     //Hufei: prior to the execution of this function, there is already statically
     //2 emac structs defined, because there are 2 emacs. And the pointer of one of
@@ -176,7 +208,7 @@ void alt_eth_setup_rxdesc(void* virtual_base, void* dma_virtual_base, alt_eth_em
     int32_t i;
     //Hufei:create a variable rx_desc, a pointer that points to rx_desc type.
     alt_eth_dma_desc_t *rx_desc;
-
+    //uint32_t offset;
     for (i = 0; i < NUMBER_OF_RX_DESCRIPTORS; i++)
     {
         //Hufei:rx_desc is a pointer, it takes the address of emac(pointer)'s member, an array of rx descriptors's
@@ -184,19 +216,19 @@ void alt_eth_setup_rxdesc(void* virtual_base, void* dma_virtual_base, alt_eth_em
         rx_desc = &emac->rx_desc_ring[i];
         //Hufei: *emac's ith descriptor's buffer1_addr is given the address of the buffer's staring address of that block that 
         //belongs to the $i th buffer.
-        rx_desc->buffer1_addr = (uint32_t) &emac->rx_buf[i * ETH_BUFFER_SIZE];
+        rx_desc->buffer1_addr = (uint32_t) &emac->rx_buf[i * ETH_BUFFER_SIZE] - (uint32_t)dma_virtual_base + (uint32_t)(ONCHIP_RAM_BASE);
         //Hufei: *emac's ith descriptor's control_buffer_size set to a constant.
         rx_desc->control_buffer_size = ETH_DMARXDESC_RCH | ETH_BUFFER_SIZE;       
      
         //Hufei: *emac's ith descriptor's status bit set.
         rx_desc->status = ETH_DMARXDESC_OWN;     
         //Hufei: *emac's ith descriptor's next buffer address set as the next member of the rx_desc_ring array.
-        rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[i+1];
+        rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[i+1] - (uint32_t)dma_virtual_base + (uint32_t)(ONCHIP_RAM_BASE);
         //Hufei: This is where the ring is created. the last member's next pointer points to the first
         //one.
         if (i == (NUMBER_OF_RX_DESCRIPTORS - 1))
         {
-            rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[0];
+            rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[0] - (uint32_t)dma_virtual_base + (uint32_t)(ONCHIP_RAM_BASE);
         }           
     }
     //*Hufei: initialize some of the counters of emac.
@@ -205,7 +237,7 @@ void alt_eth_setup_rxdesc(void* virtual_base, void* dma_virtual_base, alt_eth_em
     emac->rxints = 0;
   
     /* Set RX Descriptor List Address Register */
-    alt_eth_dma_set_rx_desc_addr(virtual_base,(uint32_t) &emac->rx_desc_ring[0], emac->instance); 
+    alt_eth_dma_set_rx_desc_addr(virtual_base,(uint32_t) &emac->rx_desc_ring[0] - (uint32_t)dma_virtual_base + (uint32_t)(ONCHIP_RAM_BASE), emac->instance); 
 }
 
 void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac)
@@ -213,18 +245,27 @@ void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base, alt_eth_ema
     int32_t i;
   
     alt_eth_dma_desc_t *tx_desc;
+    uint32_t offset;
+ 
 
     for (i = 0; i < NUMBER_OF_TX_DESCRIPTORS; i++)
     {
+        //emac is already at a known physical address now. but tx_desc is a virtual address. It's ok.
         tx_desc = &emac->tx_desc_ring[i];
         tx_desc->buffer1_addr = (uint32_t)NULL;
-        tx_desc->buffer2_next_desc_addr = (uint32_t)&emac->tx_desc_ring[i+1];
+        offset = (uint32_t)&emac->tx_desc_ring[i+1] - (uint32_t)dma_virtual_base;
+        offset += (uint32_t)(ONCHIP_RAM_BASE);
+        //tx_desc->buffer2_next_desc_addr = (uint32_t)&emac->tx_desc_ring[i+1];
+        tx_desc->buffer2_next_desc_addr = offset;
+
         tx_desc->status = 0;
         tx_desc->control_buffer_size = 0;
     
         if (i == (NUMBER_OF_TX_DESCRIPTORS - 1))
         {
-            tx_desc->buffer2_next_desc_addr = (uint32_t)&emac->tx_desc_ring[0];
+            offset = (uint32_t)&emac->tx_desc_ring[0] - (uint32_t)dma_virtual_base;
+            offset += (uint32_t)(ONCHIP_RAM_BASE);
+            tx_desc->buffer2_next_desc_addr = offset;
         }      
     }
 
@@ -232,7 +273,10 @@ void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base, alt_eth_ema
     emac->txints = 0;
   
     /* Set TX Descriptor List Address Register */
-    alt_eth_dma_set_tx_desc_addr(virtual_base,(uint32_t) &emac->tx_desc_ring[0], emac->instance);
+    offset = (uint32_t) &emac->tx_desc_ring[0] - (uint32_t)dma_virtual_base;
+    offset += (uint32_t)(ONCHIP_RAM_BASE);
+    //alt_eth_dma_set_tx_desc_addr(virtual_base,(uint32_t) &emac->tx_desc_ring[0], emac->instance);
+    alt_eth_dma_set_tx_desc_addr(virtual_base, offset, emac->instance);
   
 }
 
@@ -277,46 +321,49 @@ void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base, alt_eth_ema
 //    return status;
 //}
 
-//void alt_eth_irq_callback(void* virtual_base, uint32_t icciar, void * context)
-//{
-//
-//    uint32_t status;
-//    alt_eth_emac_instance_t * emac;
-//   
-//    emac = context;
-//       
-//    /* Check to make sure this is a valid interrupt. */
-//    if (icciar != emac->irqnum) { return; }
-//              
-//    status = alt_eth_dma_get_status_reg(virtual_base,emac->instance) & emac->interrupt_mask;
-//                                         
-//    if (status & ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_NIE_SET_MSK)
-//    {
-//        alt_eth_dma_clear_status_bits(ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_NIE_SET_MSK, emac->instance);        
-//    }
-//    
-//    if (status & ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TIE_SET_MSK)
-//    {
-//        emac->txints++;
-//        alt_eth_dma_clear_status_bits(ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TIE_SET_MSK, emac->instance);        
-//    }
-//        
-//    if (status & ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RIE_SET_MSK)
-//    {
-//        emac->rxints++;        
-//        alt_eth_dma_clear_status_bits(ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RIE_SET_MSK, emac->instance);         
-//    }
-//
-//}
+void alt_eth_irq_callback(void* virtual_base, uint32_t icciar, void * context)
+{
+
+    uint32_t status;
+    alt_eth_emac_instance_t * emac;
+   
+    emac = context;
+       
+    /* Check to make sure this is a valid interrupt. */
+    if (icciar != emac->irqnum) { return; }
+              
+    status = alt_eth_dma_get_status_reg(virtual_base,emac->instance) & emac->interrupt_mask;
+                                         
+    if (status & ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_NIE_SET_MSK)
+    {
+        alt_eth_dma_clear_status_bits(virtual_base,ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_NIE_SET_MSK, emac->instance);        
+    }
+    
+    if (status & ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TIE_SET_MSK)
+    {
+        emac->txints++;
+        alt_eth_dma_clear_status_bits(virtual_base,ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TIE_SET_MSK, emac->instance);        
+    }
+        
+    if (status & ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RIE_SET_MSK)
+    {
+        emac->rxints++;        
+        alt_eth_dma_clear_status_bits(virtual_base,ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RIE_SET_MSK, emac->instance);         
+    }
+
+}
 
 /*  Ethernet API Functions  */
 ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac)
 {
     fprintf(stderr, "Hufei: ready to config the emac\n" );
     fflush(stdout);
+    //alt_eth_stop(virtual_base,emac->instance);
+
     uint32_t tmpreg = 0, interrupt_mask;
     uint32_t alt_mac_config_reg_settings = 0;
     uint32_t phy_duplex_status, phy_speed;
+    uint32_t physical_addr;
     //uint32_t dbg_sz = 0;
     ALT_STATUS_CODE status;  
 
@@ -371,6 +418,19 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base
     /* Initialize the tx and rx descriptors */
     alt_eth_setup_rxdesc(virtual_base,dma_virtual_base,emac);
     alt_eth_setup_txdesc(virtual_base,dma_virtual_base,emac);
+    physical_addr=alt_eth_dma_get_curr_tx_desc_addr(virtual_base,emac->instance);
+    fprintf(stderr, "DURINGST: current tx desc addr is  0x%08x\n", physical_addr);
+    fflush(stderr);
+    physical_addr=alt_eth_dma_get_curr_rx_desc_addr(virtual_base,emac->instance);
+    fprintf(stderr, "DURINGST: current rx desc addr is  0x%08x\n", physical_addr);
+    fflush(stderr);
+    physical_addr=alt_eth_dma_get_curr_tx_buff_addr(virtual_base,emac->instance);
+    fprintf(stderr, "DURINGST: current tx buff addr is  0x%08x\n", physical_addr);
+    fflush(stderr);    
+    physical_addr=alt_eth_dma_get_curr_rx_buff_addr(virtual_base,emac->instance);
+    fprintf(stderr, "DURINGST: current rx buff addr is  0x%08x\n", physical_addr);
+    fflush(stderr);    
+
     //fprintf(stderr, "Hufei: descriptors initialized, size is %d\n", dbg_sz );
     //fflush(stderr);      
     /* set the DMA OP Mode Regsiter */     
@@ -382,30 +442,30 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base
          /*| ALTX_EMAC_DMAGRP_OPERATION_MODE_FTF_SET_MSK   */   /* Receive Store and Forward */         
         )); 
                                      
-    //interrupt_mask = ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_NIE_SET_MSK |
-    //                 /*ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_AIE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_ERE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_FBE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_ETE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RWE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RSE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RUE_SET_MSK |*/
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RIE_SET_MSK |
-    //                 /*ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TUE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_OVE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TJE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_UNE_SET_MSK |
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TSE_SET_MSK |*/
-    //                 ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TIE_SET_MSK;              
+    interrupt_mask = ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_NIE_SET_MSK |
+                     /*ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_AIE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_ERE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_FBE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_ETE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RWE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RSE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RUE_SET_MSK |*/
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_RIE_SET_MSK |
+                     /*ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TUE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_OVE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TJE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_UNE_SET_MSK |
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TSE_SET_MSK |*/
+                     ALTX_EMAC_DMAGRP_INTERRUPT_ENABLE_TIE_SET_MSK;              
  
-    // emac->interrupt_mask = interrupt_mask;
+     emac->interrupt_mask = interrupt_mask;
       
-     ///* clear the interrupt requests */
-     //alt_eth_dma_clear_status_bits(virtual_base,interrupt_mask, emac->instance);
-     //fprintf(stderr, "Hufei: clear interrupt status done\n" );
-     //fflush(stderr);   
-     ///* Enable Interrupts */    
-     //alt_eth_dma_set_irq_reg(virtual_base,interrupt_mask, ALT_ETH_ENABLE, emac->instance);                     
+     /* clear the interrupt requests */
+     alt_eth_dma_clear_status_bits(virtual_base,interrupt_mask, emac->instance);
+     fprintf(stderr, "Hufei: clear interrupt status done\n" );
+     fflush(stderr);   
+     /* Enable Interrupts */    
+     alt_eth_dma_set_irq_reg(virtual_base,interrupt_mask, ALT_ETH_ENABLE, emac->instance);                     
                      
      /* confirm that all previous transactions are complete */    
      if (alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&((uint32_t)(ALTX_EMAC_DMAGRP_AHB_OR_AXI_STATUS_ADDR(Alt_Emac_Dma_Grp_Addr[emac->instance]))))) != 0)
@@ -454,10 +514,10 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base
     /* Read the MII Status Register to clear the changed flag */
     alt_eth_mac_get_mii_link_state(virtual_base,emac->instance);
     
-    ///* Disable MAC interrupts */
-    //alt_eth_mac_set_irq_reg(virtual_base,ALTX_EMAC_GMACGRP_INTERRUPT_STATUS_LPIIS_SET_MSK |   /* Disable Low Power IRQ */
-    //                    ALTX_EMAC_GMACGRP_INTERRUPT_STATUS_TSIS_SET_MSK,         /* Disable Timestamp IRQ */
-    //                    ALT_ETH_DISABLE, emac->instance); 
+    /* Disable MAC interrupts */
+    alt_eth_mac_set_irq_reg(virtual_base,ALTX_EMAC_GMACGRP_INTERRUPT_STATUS_LPIIS_SET_MSK |   /* Disable Low Power IRQ */
+                        ALTX_EMAC_GMACGRP_INTERRUPT_STATUS_TSIS_SET_MSK,         /* Disable Timestamp IRQ */
+                        ALT_ETH_DISABLE, emac->instance); 
                         
     /* Set the Gmac Configuration Register */
     alt_write_wordv(virtual_base,(((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_GMACGRP_MAC_CONFIGURATION_ADDR(Alt_Emac_Addr[emac->instance]))),
@@ -468,11 +528,11 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base
        
     /* Initialize the ethernet irq handler */   
     //Hufei: let's forget about interrupt.
-    //alt_eth_irq_init(emac, alt_eth_irq_callback);
+    //alt_eth_irq_init(virtual_base,emac, alt_eth_irq_callback);
     
     /* Start the receive and transmit DMA */
-    alt_eth_start(virtual_base,emac->instance);
-    fprintf(stderr, "Hufei: ethernet started\n" );
+    //alt_eth_start(virtual_base,emac->instance);
+    fprintf(stderr, "Hufei: ethernet not started\n" );
     fflush(stderr);       
     /* Return Ethernet configuration success */
     return ALT_E_SUCCESS;
@@ -515,16 +575,50 @@ void alt_eth_mac_set_rx_state(void* virtual_base,alt_eth_enable_disable_state_t 
 }
 
 void alt_eth_start(void* virtual_base,uint32_t instance)
+
 {
+    uint32_t stat;
+    stat=alt_read_wordv(virtual_base,(((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_GMACGRP_MAC_CONFIGURATION_ADDR(Alt_Emac_Addr[instance]))));
+    fprintf(stderr, "GMAC_CONFIG status before eth_start:  0x%08x\n", stat );
+    fflush(stderr);
+
+
+    stat = alt_read_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_OPERATION_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance])));
+    fprintf(stderr, "DMA_OPMODE status before eth_start:  0x%08x\n", stat );
+    fflush(stderr);
+
+    stat = alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_STATUS_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))));
+    fprintf(stderr, "DMA_STATUS status before eth_start:  0x%08x\n", stat );
+    fflush(stderr);
+    
+    stat = alt_read_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_TRANSMIT_DESCRIPTOR_LIST_ADDRESS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])));
+    fprintf(stderr,"DBG: Transmit descriptor addr to be read from dma is 0x%08x !\n",stat);
+    fflush(stderr);
+
+    stat = alt_read_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_RECEIVE_DESCRIPTOR_LIST_ADDRESS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])));
+    fprintf(stderr,"DBG: the RX descriptor addr previously set to dma is 0x%08x !\n",stat);
+    fflush(stderr);
+
+    stat = alt_read_wordv ( virtual_base, ( ( uint32_t )(ALT_CLKMGR_PERPLL_EN_ADDR  ) & ( uint32_t )( HW_REGS_MASK ) ) );
+	fprintf( stderr, "CLKmanager: clock enable status are, we will enable emac1 bit  0x%08x\n",stat );
+    fflush(stderr);
+    alt_setbits_wordv ( virtual_base, ( ( uint32_t )(ALT_CLKMGR_PERPLL_EN_ADDR  ) & ( uint32_t )( HW_REGS_MASK ) ) , (uint32_t)ALT_CLKMGR_PERPLL_EN_EMAC1CLK_SET_MSK); 
     /* Enable transmit state machine of the MAC for transmission on the MII */  
     alt_eth_mac_set_tx_state(virtual_base,ALT_ETH_ENABLE, instance);
     
     /* Flush Transmit FIFO */
     alt_eth_dma_flush_tx_fifo(virtual_base,instance);
+
+    
     
     /* Enable receive state machine of the MAC for reception from the MII */  
     alt_eth_mac_set_rx_state(virtual_base,ALT_ETH_ENABLE, instance);
-    
+
+    stat=alt_read_wordv(virtual_base,(((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_GMACGRP_MAC_CONFIGURATION_ADDR(Alt_Emac_Addr[instance]))));
+
+    fprintf(stderr, "GMAC_CONFIG status:  0x%08x\n", stat );
+    fflush(stderr);
+
     /* Start DMA transmission */
     alt_eth_dma_set_tx_state(virtual_base,ALT_ETH_ENABLE, instance); 
     
@@ -532,6 +626,28 @@ void alt_eth_start(void* virtual_base,uint32_t instance)
     alt_eth_dma_set_rx_state(virtual_base,ALT_ETH_ENABLE, instance); 
     
     alt_eth_delay(ETH_RESET_DELAY);  
+
+    stat=alt_read_wordv(virtual_base,(((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_GMACGRP_MAC_CONFIGURATION_ADDR(Alt_Emac_Addr[instance]))));
+    fprintf(stderr, "GMAC_CONFIG status after eth_start:  0x%08x\n", stat );
+    fflush(stderr);
+
+
+    stat = alt_read_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_OPERATION_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance])));
+    fprintf(stderr, "DMA_OPMODE status after eth_start:  0x%08x\n", stat );
+    fflush(stderr);
+    
+    stat = alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_STATUS_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))));
+    fprintf(stderr, "DMA_STATUS status after eth_start:  0x%08x\n", stat );
+    fflush(stderr);
+
+    stat = alt_read_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_TRANSMIT_DESCRIPTOR_LIST_ADDRESS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])));
+    fprintf(stderr,"DBG: Transmit descriptor addr to be read from dma after eth_start is 0x%08x !\n",stat);
+    fflush(stderr);
+
+    stat = alt_read_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_RECEIVE_DESCRIPTOR_LIST_ADDRESS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])));
+    fprintf(stderr,"DBG: the RX descriptor addr previously set to dma after eth_start is 0x%08x !\n",stat);
+    fflush(stderr);
+    
     
 }
 
@@ -787,8 +903,12 @@ uint32_t alt_eth_dma_get_status_reg(void* virtual_base, uint32_t instance)
 alt_eth_set_reset_state_t alt_eth_dma_check_status_reg(void* virtual_base, uint32_t dma_bit_mask, uint32_t instance)
 {  
     alt_eth_set_reset_state_t bitstatus = ALT_ETH_RESET;
-    
-    if (instance > 2) { return bitstatus; }    
+    uint32_t check_status;
+    if (instance > 2) { return bitstatus; }  
+    check_status = alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_STATUS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])))) & dma_bit_mask;
+    fprintf(stderr,  "DMA_STATUS BIT ST is 0x%08x \n" , check_status );
+    fflush(stderr);
+
     
     if (alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_STATUS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])))) & dma_bit_mask)
     {
@@ -834,6 +954,12 @@ void alt_eth_dma_flush_tx_fifo(void* virtual_base, uint32_t instance)
     
     /* Set the Flush Transmit FIFO bit */ 
     alt_setbits_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_OPERATION_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))), ALTX_EMAC_DMAGRP_OPERATION_MODE_FTF_SET_MSK);
+
+    while( alt_read_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_OPERATION_MODE_ADDR(Alt_Emac_Dma_Grp_Addr[instance]))) ) & (uint32_t)(ALTX_EMAC_DMAGRP_OPERATION_MODE_FTF_SET_MSK)) {
+        fprintf(stderr,  "FIFO not flushed yet and bit not cleared! \n");
+        fflush(stderr);
+   }
+  
 }
 
 alt_eth_set_reset_state_t alt_eth_dma_get_tx_fifo_flush_state(void* virtual_base, uint32_t instance)
@@ -944,7 +1070,7 @@ void alt_eth_dma_set_tx_desc_addr(void* virtual_base, uint32_t tx_desc_list_addr
 {
     if (instance > 2) { return; }
 
-    fprintf(stderr,"DBG: the descriptor addr to be set to dma is 0x%08x !\n",tx_desc_list_addr);
+    fprintf(stderr,"DBG: the TX descriptor addr to be set to dma is 0x%08x !\n",tx_desc_list_addr);
     fflush(stderr);
     uint32_t rdval;
 
@@ -958,7 +1084,11 @@ void alt_eth_dma_set_tx_desc_addr(void* virtual_base, uint32_t tx_desc_list_addr
 void alt_eth_dma_set_rx_desc_addr(void* virtual_base, uint32_t rx_desc_list_addr, uint32_t instance)
 {
     if (instance > 2) { return; }
-    
+    fprintf(stderr,"DBG: the RX descriptor addr to be set to dma is 0x%08x !\n",rx_desc_list_addr);
+    fflush(stderr);
+    //uint32_t rdval;
+
+   
     alt_write_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_RECEIVE_DESCRIPTOR_LIST_ADDRESS_ADDR(Alt_Emac_Dma_Grp_Addr[instance])), rx_desc_list_addr);
 }
 
@@ -976,15 +1106,25 @@ void alt_eth_dma_resume_dma_rx(void* virtual_base, uint32_t instance)
     alt_write_wordv(virtual_base, ((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_DMAGRP_RECEIVE_POLL_DEMAND_ADDR(Alt_Emac_Dma_Grp_Addr[instance])), 0);
 }
 
-ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac)
+ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base, void* dma_virtual_base, uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac)
 {
     alt_eth_dma_desc_t *tx_desc;
     int32_t index=0;
     unsigned int i;
     int32_t paranoid=NUMBER_OF_TX_DESCRIPTORS+1;
-    
+    uint32_t physical_addr;
+    //Look at the comparison, you will understand.
     tx_desc = &emac->tx_desc_ring[emac->tx_current_desc_number];
-    
+    physical_addr = (emac->tx_desc_ring[emac->tx_current_desc_number]).buffer1_addr;
+    fprintf(stderr,"DBG: descriptor virtual address and what it has are  0x%08x and  0x%08x  !\n", (uint32_t)tx_desc, (uint32_t)physical_addr);
+    fflush(stderr);          
+    //This gets added to revert it back to virtual address so it can be used to deref.
+    //tx_desc += (uint32_t)(dma_virtual_base);    
+    //fprintf(stderr,"DBG: the address plus dma virtual base is 0x%08x !\n",(uint32_t)tx_desc );
+    //fflush(stderr);          
+    uint32_t *p = (uint32_t *)emac;
+    uint32_t n = sizeof(*emac) / sizeof(uint32_t);
+
     /* Check if it is a free descriptor.  */
     if (tx_desc->status & ETH_DMATXDESC_OWN) 
     {
@@ -1007,15 +1147,29 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
         //fprintf(stderr,"DBG: the byte copied is %c !\n",*(pkt+i));
         //fflush(stderr);        
     }
-    
+
+    //for (i=0;i!=sizeof(emac->tx_buf);i++) {
+    //    fprintf(stderr,"DBG: double check the chars 0x%c !\n",emac->tx_buf[i] );
+    //    fflush(stderr);  
+    //}
+
+
+
     /* set the buffer pointer */
-    tx_desc->buffer1_addr = (uint32_t)&emac->tx_buf[emac->tx_current_desc_number * ETH_BUFFER_SIZE];
+    tx_desc->buffer1_addr = (uint32_t)&emac->tx_buf[emac->tx_current_desc_number * ETH_BUFFER_SIZE]-(uint32_t)dma_virtual_base+(uint32_t)(ONCHIP_RAM_BASE);
         fprintf(stderr,"DBG: the buffer1_addr is %x !\n", tx_desc->buffer1_addr);
         fflush(stderr);         
     /* Set the buffer size.  */
     tx_desc->control_buffer_size = (len & ETH_DMATXDESC_TBS1);
         fprintf(stderr,"DBG: the control_buffer_size is %x !\n", tx_desc->control_buffer_size);
         fflush(stderr);     
+        
+    //for (i = 0; i < n; i++) {
+    //    fprintf(stderr, "DBG[%zu]: 0x%08x\n", i, p[i]);
+    //    fflush(stderr);
+    //}
+
+
     
 #ifdef USE_ENHANCED_DMA_DESCRIPTORS
     tx_desc->status =   ETH_DMATXDESC_TCH;       
@@ -1058,7 +1212,7 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
 
                 alt_eth_dma_set_tx_state(virtual_base,ALT_ETH_DISABLE, emac->instance); 
                 alt_eth_dma_flush_tx_fifo(virtual_base,emac->instance);
-                alt_eth_setup_txdesc(virtual_base,emac);
+                alt_eth_setup_txdesc(virtual_base,dma_virtual_base,emac);
                 alt_eth_dma_set_tx_state(virtual_base,ALT_ETH_ENABLE, emac->instance); 
                 return ALT_E_ERROR;
             }
@@ -1076,6 +1230,7 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
         } 
        
         /* If the DMA transmission is suspended, resume transmission.  */
+
         if (alt_eth_dma_check_status_reg(virtual_base,ALTX_EMAC_DMAGRP_STATUS_TS_SET_MSK,emac->instance))
         {         
             /* Clear TBUS ETHERNET DMA flag */
@@ -1086,14 +1241,50 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
         }
     }   
     
-    fprintf(stderr,"Send packet SUCCESS!\n");
+    //for (i=0;i!=sizeof(*emac)/4;i=i+4) {
+    //    fprintf(stderr,"DBG: double check the chars in the emac struct 0x%08x !\n",*(uint32_t*)(emac+i) );
+    //    fflush(stderr);  
+    //}
+
+    //physical_addr=alt_eth_dma_get_curr_tx_desc_addr(virtual_base,emac->instance);
+    //fprintf(stderr, "ST: current tx desc addr is  0x%08x\n", physical_addr);
+    //fflush(stderr);
+    //physical_addr=alt_eth_dma_get_curr_rx_desc_addr(virtual_base,emac->instance);
+    //fprintf(stderr, "ST: current rx desc addr is  0x%08x\n", physical_addr);
+    //fflush(stderr);
+    //physical_addr=alt_eth_dma_get_curr_tx_buff_addr(virtual_base,emac->instance);
+    //fprintf(stderr, "ST: current tx buff addr is  0x%08x\n", physical_addr);
+    //fflush(stderr);    
+    //physical_addr=alt_eth_dma_get_curr_rx_buff_addr(virtual_base,emac->instance);
+    //fprintf(stderr, "ST: current rx buff addr is  0x%08x\n", physical_addr);
+    //fflush(stderr);    
+
+    for (i = 0; i < n; i++) {
+        fprintf(stderr, "DBG[%zu]: 0x%08x\n", i, p[i]);
+        fflush(stderr);
+    }
+    //re-toggle st bit of dma controller.
+    alt_eth_start(virtual_base,emac->instance);
+
+
+    physical_addr=alt_eth_dma_get_curr_tx_desc_addr(virtual_base,emac->instance);
+    fprintf(stderr, "ST: current tx desc addr is  0x%08x\n", physical_addr);
     fflush(stderr);
+    physical_addr=alt_eth_dma_get_curr_rx_desc_addr(virtual_base,emac->instance);
+    fprintf(stderr, "ST: current rx desc addr is  0x%08x\n", physical_addr);
+    fflush(stderr);
+    physical_addr=alt_eth_dma_get_curr_tx_buff_addr(virtual_base,emac->instance);
+    fprintf(stderr, "ST: current tx buff addr is  0x%08x\n", physical_addr);
+    fflush(stderr);    
+    physical_addr=alt_eth_dma_get_curr_rx_buff_addr(virtual_base,emac->instance);
+    fprintf(stderr, "ST: current rx buff addr is  0x%08x\n", physical_addr);
+    fflush(stderr);    
 
 
     return ALT_E_SUCCESS;
 }
                 
-ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac)
+ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,void* dma_virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac)
 {
     static int numrxpackets=0;
     alt_eth_dma_desc_t * desc;
@@ -1131,7 +1322,7 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
         desc=&emac->rx_desc_ring[rx_search_desc_number];
         if (rx_search_desc_number==wrap) {
            dprintf("Error: Rx buffer wrap, End of Packet not found.\n");
-           alt_eth_reinit_rxdesc(virtual_base,emac);
+           alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
            return ALT_E_ERROR;
         }
     }
@@ -1143,7 +1334,7 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
     if (packet_start != 1)
     {
         dprintf("Rx Packet Error, %d Packet Starts found\n",packet_start);
-        alt_eth_reinit_rxdesc(virtual_base,emac);
+        alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
         return ALT_E_ERROR;
     }
     
@@ -1151,14 +1342,14 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
     {      
         dprintf("Rx Unavailable Error\n");
         alt_eth_dma_clear_status_bits(virtual_base,ALTX_EMAC_DMAGRP_STATUS_RU_SET_MSK, emac->instance); 
-        alt_eth_reinit_rxdesc(virtual_base,emac);
+        alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
         return ALT_E_ERROR;
     } 
     
     if (alt_eth_dma_check_status_reg(virtual_base,ALTX_EMAC_DMAGRP_STATUS_OVF_SET_MSK, emac->instance))
     {
         dprintf("Rx OverFlow Error\n");
-        alt_eth_reinit_rxdesc(virtual_base,emac);
+        alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
         alt_eth_dma_clear_status_bits(virtual_base,ALTX_EMAC_DMAGRP_STATUS_OVF_SET_MSK, emac->instance);
         return ALT_E_ERROR;
     }     
@@ -1223,3 +1414,22 @@ void alt_eth_mac_check_mii_link_status(void* virtual_base, uint32_t instance)
         }
     }
 }
+
+//try create a tx_poll to see if it does something.
+//void alt_eth_dma_tx_poll(void* virtual_base, uint32_t instance)
+//{
+//    if (instance > 2) { return; }
+//    
+//    if (new_state != ALT_ETH_DISABLE)
+//    {
+//        /* Enable the selected ETHERNET MAC interrupts */
+//        alt_clrbits_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_GMACGRP_INTERRUPT_MASK_ADDR(Alt_Emac_Addr[instance]))), 
+//                         mac_irq_mask);
+//    }
+//    else
+//    {
+//        /* Disable the selected ETHERNET MAC interrupts */
+//        alt_setbits_wordv(virtual_base, (((uint32_t)(HW_REGS_MASK))&(uint32_t)(ALTX_EMAC_GMACGRP_INTERRUPT_MASK_ADDR(Alt_Emac_Addr[instance]))), 
+//                         mac_irq_mask);
+//    }
+//}

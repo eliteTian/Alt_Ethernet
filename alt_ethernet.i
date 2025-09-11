@@ -7819,27 +7819,27 @@ typedef struct ALT_ETH_EMAC_INSTANCE_s
     uint32_t rx_current_desc_number;
     uint32_t rx_processed_desc_number;
 
-
+    ALT_INT_INTERRUPT_t irqnum;
     uint32_t interrupt_mask;
     uint32_t rxints;
     uint32_t txints;
 
 
-    uint8_t rx_buf[128 * 4];
-    uint8_t tx_buf[128 * 4];
+    uint8_t rx_buf[128 * 2];
+    uint8_t tx_buf[128 * 2];
 
 
-    alt_eth_dma_desc_t tx_desc_ring[4];
-    alt_eth_dma_desc_t rx_desc_ring[4];
+    alt_eth_dma_desc_t tx_desc_ring[2];
+    alt_eth_dma_desc_t rx_desc_ring[2];
 } alt_eth_emac_instance_t;
 # 433 "alt_ethernet.h"
 void alt_eth_delay(volatile uint32_t delay);
 # 443 "alt_ethernet.h"
 void alt_eth_reset_mac(void* virtual_base, uint32_t instance);
 # 453 "alt_ethernet.h"
-void alt_eth_setup_rxdesc(void* virtual_base,alt_eth_emac_instance_t * emac);
+void alt_eth_setup_rxdesc(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac);
 # 463 "alt_ethernet.h"
-void alt_eth_setup_txdesc(void* virtual_base,alt_eth_emac_instance_t * emac);
+void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base,alt_eth_emac_instance_t * emac);
 # 478 "alt_ethernet.h"
 ALT_STATUS_CODE alt_eth_irq_init(void* virtual_base,alt_eth_emac_instance_t * emac, alt_int_callback_t callback);
 # 496 "alt_ethernet.h"
@@ -7851,11 +7851,11 @@ void alt_eth_start(void* virtual_base,uint32_t instance);
 # 531 "alt_ethernet.h"
 void alt_eth_stop(void* virtual_base,uint32_t instance);
 # 552 "alt_ethernet.h"
-ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance_t * emac);
+ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac);
 # 573 "alt_ethernet.h"
-ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac);
+ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,void* dma_virtual_base,uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac);
 # 592 "alt_ethernet.h"
-ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac);
+ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,void* dma_virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac);
 # 605 "alt_ethernet.h"
 void alt_eth_mac_set_tx_state(void* virtual_base,alt_eth_enable_disable_state_t new_state, uint32_t instance);
 # 618 "alt_ethernet.h"
@@ -11530,7 +11530,7 @@ int alt_vfprintf(FILE *stream, const char *format, va_list args);
 # 85 "alt_printf.h"
 void alt_log_done(FILE *);
 # 45 "alt_ethernet.c" 2
-# 57 "alt_ethernet.c"
+# 60 "alt_ethernet.c"
 const void * Alt_Emac_Addr[] = {
     ((void *) ((((char *) (0)) + 0xff700000))),
     ((void *) ((((char *) (0)) + 0xff702000)))
@@ -11540,7 +11540,7 @@ const void * Alt_Emac_Dma_Grp_Addr[] = {
     ((void *) ((((char *) (((void *) ((((char *) (0)) + 0xff700000))))) + 0x1000))),
     ((void *) ((((char *) (((void *) ((((char *) (0)) + 0xff702000))))) + 0x1000)))
 };
-# 75 "alt_ethernet.c"
+# 78 "alt_ethernet.c"
 static const uint32_t Alt_Rstmgr_Permodrst_Emac_Set_Msk[] = {
     0x00000001,
     0x00000002
@@ -11579,43 +11579,43 @@ void alt_eth_reset_mac(void* virtual_base, uint32_t instance)
 
 
     fprintf( 
-# 112 "alt_ethernet.c" 3
+# 115 "alt_ethernet.c" 3
             stderr
-# 112 "alt_ethernet.c"
+# 115 "alt_ethernet.c"
                   , "Hufei: ready to reset the emac\n" );
     fflush(
-# 113 "alt_ethernet.c" 3
+# 116 "alt_ethernet.c" 3
           stderr
-# 113 "alt_ethernet.c"
+# 116 "alt_ethernet.c"
                 );
 
 
 
     ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t ) ((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd05000))))) + 0x14))) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) )))))) = ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t ) ((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd05000))))) + 0x14))) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) | (Alt_Rstmgr_Permodrst_Emac_Set_Msk[instance]))));
     fprintf( 
-# 118 "alt_ethernet.c" 3
+# 121 "alt_ethernet.c" 3
             stderr
-# 118 "alt_ethernet.c"
+# 121 "alt_ethernet.c"
                   , "Hufei: emac set properly\n" );
     fflush(
-# 119 "alt_ethernet.c" 3
+# 122 "alt_ethernet.c" 3
           stderr
-# 119 "alt_ethernet.c"
+# 122 "alt_ethernet.c"
                 );
-# 133 "alt_ethernet.c"
+# 136 "alt_ethernet.c"
     ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t )((void *) ((((char *) (((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd08000))))) + 0x60))))) + 0x0))) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) )))))) = (((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t )((void *) ((((char *) (((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd08000))))) + 0x60))))) + 0x0))) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) & ~(Alt_Sysmgr_Emac_CTl_Phy_Intf_Sel_Set_Msk[instance])) | ((0x1) & (Alt_Sysmgr_Emac_CTl_Phy_Intf_Sel_Set_Msk[instance])))))
 
 
                                                            ;
     fprintf( 
-# 137 "alt_ethernet.c" 3
+# 140 "alt_ethernet.c" 3
             stderr
-# 137 "alt_ethernet.c"
+# 140 "alt_ethernet.c"
                   , "Hufei: emac reprogram phy mode done\n" );
     fflush(
-# 138 "alt_ethernet.c" 3
+# 141 "alt_ethernet.c" 3
           stderr
-# 138 "alt_ethernet.c"
+# 141 "alt_ethernet.c"
                 );
 
 
@@ -11626,14 +11626,14 @@ void alt_eth_reset_mac(void* virtual_base, uint32_t instance)
 
     ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t )(((void *) ((((char *) (((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd08000))))) + 0x20))))) + 0x8))))& ( uint32_t )( ( ( 0x04000000 ) - 1 ) )))))) = ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t )(((void *) ((((char *) (((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd08000))))) + 0x20))))) + 0x8))))& ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) & ~(Alt_Sysmgr_Fpgaintf_Module_Emac_Set_Msk[instance]))));
     fprintf( 
-# 147 "alt_ethernet.c" 3
+# 150 "alt_ethernet.c" 3
             stderr
-# 147 "alt_ethernet.c"
+# 150 "alt_ethernet.c"
                   , "Hufei: emac FPGA disable done\n" );
     fflush(
-# 148 "alt_ethernet.c" 3
+# 151 "alt_ethernet.c" 3
           stderr
-# 148 "alt_ethernet.c"
+# 151 "alt_ethernet.c"
                 );
 
 
@@ -11643,26 +11643,29 @@ void alt_eth_reset_mac(void* virtual_base, uint32_t instance)
 
     ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t )(((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd05000))))) + 0x14))))& ( uint32_t )( ( ( 0x04000000 ) - 1 ) )))))) = ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)(( uint32_t )(((void *) ((((char *) (((void *) ((((char *) (0)) + 0xffd05000))))) + 0x14))))& ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) & ~(Alt_Rstmgr_Permodrst_Emac_Set_Msk[instance]))));
     fprintf( 
-# 156 "alt_ethernet.c" 3
+# 159 "alt_ethernet.c" 3
             stderr
-# 156 "alt_ethernet.c"
+# 159 "alt_ethernet.c"
                   , "Hufei: emac deassert reset\n" );
     fflush(
-# 157 "alt_ethernet.c" 3
+# 160 "alt_ethernet.c" 3
           stderr
-# 157 "alt_ethernet.c"
+# 160 "alt_ethernet.c"
                 );
+
+    gmac_version = (*((volatile uint32_t *) ((virtual_base + ( ( uint32_t )( ((void *) ((((char *) ((((void *) ((((char *) (((void *) ((((char *) (0)) + 0xff702000))))) + 0x0)))))) + 0x20))) ) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) ) )))));
+ null_printf( "SUCCESS: gmac eth1 version is %d\n",gmac_version );
 
 }
 
-void alt_eth_reinit_rxdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
+void alt_eth_reinit_rxdesc(void* virtual_base, void* dma_virtual_base, alt_eth_emac_instance_t * emac)
 {
     alt_eth_dma_set_rx_state(virtual_base,ALT_ETH_DISABLE, emac->instance);
-    alt_eth_setup_rxdesc(virtual_base,emac);
+    alt_eth_setup_rxdesc(virtual_base,dma_virtual_base,emac);
     alt_eth_dma_set_rx_state(virtual_base,ALT_ETH_ENABLE, emac->instance);
 }
 
-void alt_eth_setup_rxdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
+void alt_eth_setup_rxdesc(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac)
 {
 
 
@@ -11671,26 +11674,26 @@ void alt_eth_setup_rxdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
 
     alt_eth_dma_desc_t *rx_desc;
 
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < 2; i++)
     {
 
 
         rx_desc = &emac->rx_desc_ring[i];
 
 
-        rx_desc->buffer1_addr = (uint32_t) &emac->rx_buf[i * 128];
+        rx_desc->buffer1_addr = (uint32_t) &emac->rx_buf[i * 128] - (uint32_t)dma_virtual_base + (uint32_t)(0xFFFF0000);
 
         rx_desc->control_buffer_size = ((uint32_t)0x00004000) | 128;
 
 
         rx_desc->status = ((uint32_t)0x80000000);
 
-        rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[i+1];
+        rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[i+1] - (uint32_t)dma_virtual_base + (uint32_t)(0xFFFF0000);
 
 
-        if (i == (4 - 1))
+        if (i == (2 - 1))
         {
-            rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[0];
+            rx_desc->buffer2_next_desc_addr = (uint32_t)&emac->rx_desc_ring[0] - (uint32_t)dma_virtual_base + (uint32_t)(0xFFFF0000);
         }
     }
 
@@ -11699,30 +11702,39 @@ void alt_eth_setup_rxdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
     emac->rxints = 0;
 
 
-    alt_eth_dma_set_rx_desc_addr(virtual_base,(uint32_t) &emac->rx_desc_ring[0], emac->instance);
+    alt_eth_dma_set_rx_desc_addr(virtual_base,(uint32_t) &emac->rx_desc_ring[0] - (uint32_t)dma_virtual_base + (uint32_t)(0xFFFF0000), emac->instance);
 }
 
-void alt_eth_setup_txdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
+void alt_eth_setup_txdesc(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac)
 {
     int32_t i;
 
     alt_eth_dma_desc_t *tx_desc;
+    uint32_t offset;
 
-    for (i = 0; i < 4; i++)
+
+    for (i = 0; i < 2; i++)
     {
+
         tx_desc = &emac->tx_desc_ring[i];
         tx_desc->buffer1_addr = (uint32_t)
-# 217 "alt_ethernet.c" 3 4
+# 226 "alt_ethernet.c" 3 4
                                          ((void *)0)
-# 217 "alt_ethernet.c"
+# 226 "alt_ethernet.c"
                                              ;
-        tx_desc->buffer2_next_desc_addr = (uint32_t)&emac->tx_desc_ring[i+1];
+        offset = (uint32_t)&emac->tx_desc_ring[i+1] - (uint32_t)dma_virtual_base;
+        offset += (uint32_t)(0xFFFF0000);
+
+        tx_desc->buffer2_next_desc_addr = offset;
+
         tx_desc->status = 0;
         tx_desc->control_buffer_size = 0;
 
-        if (i == (4 - 1))
+        if (i == (2 - 1))
         {
-            tx_desc->buffer2_next_desc_addr = (uint32_t)&emac->tx_desc_ring[0];
+            offset = (uint32_t)&emac->tx_desc_ring[0] - (uint32_t)dma_virtual_base;
+            offset += (uint32_t)(0xFFFF0000);
+            tx_desc->buffer2_next_desc_addr = offset;
         }
     }
 
@@ -11730,99 +11742,85 @@ void alt_eth_setup_txdesc(void* virtual_base, alt_eth_emac_instance_t * emac)
     emac->txints = 0;
 
 
-    alt_eth_dma_set_tx_desc_addr(virtual_base,(uint32_t) &emac->tx_desc_ring[0], emac->instance);
+    offset = (uint32_t) &emac->tx_desc_ring[0] - (uint32_t)dma_virtual_base;
+    offset += (uint32_t)(0xFFFF0000);
+
+    alt_eth_dma_set_tx_desc_addr(virtual_base, offset, emac->instance);
 
 }
-# 310 "alt_ethernet.c"
-ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance_t * emac)
+# 295 "alt_ethernet.c"
+void alt_eth_irq_callback(void* virtual_base, uint32_t icciar, void * context)
 {
-    fprintf(
-# 312 "alt_ethernet.c" 3
-           stderr
-# 312 "alt_ethernet.c"
-                 , "Hufei: ready to config the emac\n" );
-    fflush(
-# 313 "alt_ethernet.c" 3
-          stdout
-# 313 "alt_ethernet.c"
-                );
-    uint32_t tmpreg = 0, interrupt_mask;
-    uint32_t alt_mac_config_reg_settings = 0;
-    uint32_t phy_duplex_status, phy_speed;
-    uint32_t dbg_sz;
-    ALT_STATUS_CODE status;
 
-    fprintf(
-# 320 "alt_ethernet.c" 3
-           stderr
-# 320 "alt_ethernet.c"
-                 , "DEBUG: emac pointer = %p\n", (void*)emac);
-    fflush(
-# 321 "alt_ethernet.c" 3
-          stderr
-# 321 "alt_ethernet.c"
-                );
+    uint32_t status;
+    alt_eth_emac_instance_t * emac;
+
+    emac = context;
 
 
-    if (emac->instance > 2) { return (-1); }
-    fprintf(
-# 325 "alt_ethernet.c" 3
-           stderr
-# 325 "alt_ethernet.c"
-                 , "Hufei: correct instance number\n" );
-    fflush(
-# 326 "alt_ethernet.c" 3
-          stderr
-# 326 "alt_ethernet.c"
-                );
+    if (icciar != emac->irqnum) { return; }
+
+    status = alt_eth_dma_get_status_reg(virtual_base,emac->instance) & emac->interrupt_mask;
+
+    if (status & 0x00010000)
+    {
+        alt_eth_dma_clear_status_bits(virtual_base,0x00010000, emac->instance);
+    }
+
+    if (status & 0x00000001)
+    {
+        emac->txints++;
+        alt_eth_dma_clear_status_bits(virtual_base,0x00000001, emac->instance);
+    }
+
+    if (status & 0x00000040)
+    {
+        emac->rxints++;
+        alt_eth_dma_clear_status_bits(virtual_base,0x00000040, emac->instance);
+    }
+
+}
 
 
-    alt_eth_reset_mac(virtual_base, emac->instance);
+ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base,void* dma_virtual_base, alt_eth_emac_instance_t * emac)
+{
     fprintf(
 # 330 "alt_ethernet.c" 3
            stderr
 # 330 "alt_ethernet.c"
-                 , "Hufei: correctly reset EMAC\n" );
+                 , "Hufei: ready to config the emac\n" );
     fflush(
 # 331 "alt_ethernet.c" 3
-          stderr
+          stdout
 # 331 "alt_ethernet.c"
                 );
 
 
-    status = alt_eth_phy_reset(virtual_base,emac->instance);
-    if (status != 0) { return status; }
-    fprintf(
-# 336 "alt_ethernet.c" 3
-           stderr
-# 336 "alt_ethernet.c"
-                 , "Hufei: correctly reset PHY\n" );
-    fflush(
-# 337 "alt_ethernet.c" 3
-          stderr
-# 337 "alt_ethernet.c"
-                );
+    uint32_t tmpreg = 0, interrupt_mask;
+    uint32_t alt_mac_config_reg_settings = 0;
+    uint32_t phy_duplex_status, phy_speed;
+    uint32_t physical_addr;
 
-    status = alt_eth_phy_config(virtual_base,emac->instance);
-    if (status != 0) { return status; }
+    ALT_STATUS_CODE status;
+
     fprintf(
 # 341 "alt_ethernet.c" 3
            stderr
 # 341 "alt_ethernet.c"
-                 , "Hufei: correctly configured  PHY\n" );
+                 , "DEBUG: emac pointer = %p\n", (void*)emac);
     fflush(
 # 342 "alt_ethernet.c" 3
           stderr
 # 342 "alt_ethernet.c"
                 );
 
-    status = alt_eth_software_reset(virtual_base,emac->instance);
-    if (status != 0) { return status; }
+
+    if (emac->instance > 2) { return (-1); }
     fprintf(
 # 346 "alt_ethernet.c" 3
            stderr
 # 346 "alt_ethernet.c"
-                 , "Hufei: correctly reset ethernet software\n" );
+                 , "Hufei: correct instance number\n" );
     fflush(
 # 347 "alt_ethernet.c" 3
           stderr
@@ -11830,18 +11828,71 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
                 );
 
 
+    alt_eth_reset_mac(virtual_base, emac->instance);
+    fprintf(
+# 351 "alt_ethernet.c" 3
+           stderr
+# 351 "alt_ethernet.c"
+                 , "Hufei: correctly reset EMAC\n" );
+    fflush(
+# 352 "alt_ethernet.c" 3
+          stderr
+# 352 "alt_ethernet.c"
+                );
+
+
+    status = alt_eth_phy_reset(virtual_base,emac->instance);
+    if (status != 0) { return status; }
+    fprintf(
+# 357 "alt_ethernet.c" 3
+           stderr
+# 357 "alt_ethernet.c"
+                 , "Hufei: correctly reset PHY\n" );
+    fflush(
+# 358 "alt_ethernet.c" 3
+          stderr
+# 358 "alt_ethernet.c"
+                );
+
+    status = alt_eth_phy_config(virtual_base,emac->instance);
+    if (status != 0) { return status; }
+    fprintf(
+# 362 "alt_ethernet.c" 3
+           stderr
+# 362 "alt_ethernet.c"
+                 , "Hufei: correctly configured  PHY\n" );
+    fflush(
+# 363 "alt_ethernet.c" 3
+          stderr
+# 363 "alt_ethernet.c"
+                );
+
+    status = alt_eth_software_reset(virtual_base,emac->instance);
+    if (status != 0) { return status; }
+    fprintf(
+# 367 "alt_ethernet.c" 3
+           stderr
+# 367 "alt_ethernet.c"
+                 , "Hufei: correctly reset ethernet software\n" );
+    fflush(
+# 368 "alt_ethernet.c" 3
+          stderr
+# 368 "alt_ethernet.c"
+                );
+
+
 
 
 
     fprintf(
-# 353 "alt_ethernet.c" 3
+# 374 "alt_ethernet.c" 3
            stderr
-# 353 "alt_ethernet.c"
+# 374 "alt_ethernet.c"
                  , "Hufei: phy routines done\n" );
     fflush(
-# 354 "alt_ethernet.c" 3
+# 375 "alt_ethernet.c" 3
           stderr
-# 354 "alt_ethernet.c"
+# 375 "alt_ethernet.c"
                 );
 
     (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[emac->instance]))) + 0x0))) & ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) = ((tmpreg | 0x00010000 )))
@@ -11857,18 +11908,55 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
 
 
 
-    alt_eth_setup_rxdesc(virtual_base,emac);
-    alt_eth_setup_txdesc(virtual_base,emac);
+    alt_eth_setup_rxdesc(virtual_base,dma_virtual_base,emac);
+    alt_eth_setup_txdesc(virtual_base,dma_virtual_base,emac);
+    physical_addr=alt_eth_dma_get_curr_tx_desc_addr(virtual_base,emac->instance);
     fprintf(
-# 371 "alt_ethernet.c" 3
+# 393 "alt_ethernet.c" 3
            stderr
-# 371 "alt_ethernet.c"
-                 , "Hufei: descriptors initialized, size is %d\n", dbg_sz );
+# 393 "alt_ethernet.c"
+                 , "DURINGST: current tx desc addr is  0x%08x\n", physical_addr);
     fflush(
-# 372 "alt_ethernet.c" 3
+# 394 "alt_ethernet.c" 3
           stderr
-# 372 "alt_ethernet.c"
+# 394 "alt_ethernet.c"
                 );
+    physical_addr=alt_eth_dma_get_curr_rx_desc_addr(virtual_base,emac->instance);
+    fprintf(
+# 396 "alt_ethernet.c" 3
+           stderr
+# 396 "alt_ethernet.c"
+                 , "DURINGST: current rx desc addr is  0x%08x\n", physical_addr);
+    fflush(
+# 397 "alt_ethernet.c" 3
+          stderr
+# 397 "alt_ethernet.c"
+                );
+    physical_addr=alt_eth_dma_get_curr_tx_buff_addr(virtual_base,emac->instance);
+    fprintf(
+# 399 "alt_ethernet.c" 3
+           stderr
+# 399 "alt_ethernet.c"
+                 , "DURINGST: current tx buff addr is  0x%08x\n", physical_addr);
+    fflush(
+# 400 "alt_ethernet.c" 3
+          stderr
+# 400 "alt_ethernet.c"
+                );
+    physical_addr=alt_eth_dma_get_curr_rx_buff_addr(virtual_base,emac->instance);
+    fprintf(
+# 402 "alt_ethernet.c" 3
+           stderr
+# 402 "alt_ethernet.c"
+                 , "DURINGST: current rx buff addr is  0x%08x\n", physical_addr);
+    fflush(
+# 403 "alt_ethernet.c" 3
+          stderr
+# 403 "alt_ethernet.c"
+                );
+
+
+
 
     (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[emac->instance]))) + 0x18))))& ( uint32_t )( ( ( 0x04000000 ) - 1 ) ))))))) = ((0 )))
 
@@ -11899,14 +11987,14 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
 
      alt_eth_dma_clear_status_bits(virtual_base,interrupt_mask, emac->instance);
      fprintf(
-# 402 "alt_ethernet.c" 3
+# 436 "alt_ethernet.c" 3
             stderr
-# 402 "alt_ethernet.c"
+# 436 "alt_ethernet.c"
                   , "Hufei: clear interrupt status done\n" );
      fflush(
-# 403 "alt_ethernet.c" 3
+# 437 "alt_ethernet.c" 3
            stderr
-# 403 "alt_ethernet.c"
+# 437 "alt_ethernet.c"
                  );
 
      alt_eth_dma_set_irq_reg(virtual_base,interrupt_mask, ALT_ETH_ENABLE, emac->instance);
@@ -11951,6 +12039,18 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
         null_printf("Auto Negotiation speed = 1000\n");
     }
 
+    fprintf(
+# 481 "alt_ethernet.c" 3
+           stderr
+# 481 "alt_ethernet.c"
+                 , "Hufei: the read PHY duplex status and speed are respectively %d and %d \n", phy_duplex_status, phy_speed );
+    fflush(
+# 482 "alt_ethernet.c" 3
+          stderr
+# 482 "alt_ethernet.c"
+                );
+
+
 
     alt_eth_mac_get_mii_link_state(virtual_base,emac->instance);
 
@@ -11971,16 +12071,16 @@ ALT_STATUS_CODE alt_eth_dma_mac_config(void* virtual_base, alt_eth_emac_instance
 
 
 
-    alt_eth_start(virtual_base,emac->instance);
+
     fprintf(
-# 468 "alt_ethernet.c" 3
+# 506 "alt_ethernet.c" 3
            stderr
-# 468 "alt_ethernet.c"
-                 , "Hufei: ethernet started\n" );
+# 506 "alt_ethernet.c"
+                 , "Hufei: ethernet not started\n" );
     fflush(
-# 469 "alt_ethernet.c" 3
+# 507 "alt_ethernet.c" 3
           stderr
-# 469 "alt_ethernet.c"
+# 507 "alt_ethernet.c"
                 );
 
     return 0;
@@ -12023,7 +12123,70 @@ void alt_eth_mac_set_rx_state(void* virtual_base,alt_eth_enable_disable_state_t 
 }
 
 void alt_eth_start(void* virtual_base,uint32_t instance)
+
 {
+    uint32_t stat;
+    stat=(*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Addr[instance]))) + 0x0)))))))))));
+    fprintf(
+# 553 "alt_ethernet.c" 3
+           stderr
+# 553 "alt_ethernet.c"
+                 , "GMAC_CONFIG status before eth_start:  0x%08x\n", stat );
+    fflush(
+# 554 "alt_ethernet.c" 3
+          stderr
+# 554 "alt_ethernet.c"
+                );
+
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x18))))))))));
+    fprintf(
+# 558 "alt_ethernet.c" 3
+           stderr
+# 558 "alt_ethernet.c"
+                 , "DMA_OPMODE status before eth_start:  0x%08x\n", stat );
+    fflush(
+# 559 "alt_ethernet.c" 3
+          stderr
+# 559 "alt_ethernet.c"
+                );
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x14)))))))))));
+    fprintf(
+# 562 "alt_ethernet.c" 3
+           stderr
+# 562 "alt_ethernet.c"
+                 , "DMA_STATUS status before eth_start:  0x%08x\n", stat );
+    fflush(
+# 563 "alt_ethernet.c" 3
+          stderr
+# 563 "alt_ethernet.c"
+                );
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x10))))))))));
+    fprintf(
+# 566 "alt_ethernet.c" 3
+           stderr
+# 566 "alt_ethernet.c"
+                 ,"DBG: Transmit descriptor addr to be read from dma is 0x%08x !\n",stat);
+    fflush(
+# 567 "alt_ethernet.c" 3
+          stderr
+# 567 "alt_ethernet.c"
+                );
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0xc))))))))));
+    fprintf(
+# 570 "alt_ethernet.c" 3
+           stderr
+# 570 "alt_ethernet.c"
+                 ,"DBG: the RX descriptor addr previously set to dma is 0x%08x !\n",stat);
+    fflush(
+# 571 "alt_ethernet.c" 3
+          stderr
+# 571 "alt_ethernet.c"
+                );
+
 
     alt_eth_mac_set_tx_state(virtual_base,ALT_ETH_ENABLE, instance);
 
@@ -12031,7 +12194,22 @@ void alt_eth_start(void* virtual_base,uint32_t instance)
     alt_eth_dma_flush_tx_fifo(virtual_base,instance);
 
 
+
+
     alt_eth_mac_set_rx_state(virtual_base,ALT_ETH_ENABLE, instance);
+
+    stat=(*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Addr[instance]))) + 0x0)))))))))));
+
+    fprintf(
+# 586 "alt_ethernet.c" 3
+           stderr
+# 586 "alt_ethernet.c"
+                 , "GMAC_CONFIG status:  0x%08x\n", stat );
+    fflush(
+# 587 "alt_ethernet.c" 3
+          stderr
+# 587 "alt_ethernet.c"
+                );
 
 
     alt_eth_dma_set_tx_state(virtual_base,ALT_ETH_ENABLE, instance);
@@ -12040,6 +12218,68 @@ void alt_eth_start(void* virtual_base,uint32_t instance)
     alt_eth_dma_set_rx_state(virtual_base,ALT_ETH_ENABLE, instance);
 
     alt_eth_delay(((uint32_t)0x000FFFFF));
+
+    stat=(*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Addr[instance]))) + 0x0)))))))))));
+    fprintf(
+# 598 "alt_ethernet.c" 3
+           stderr
+# 598 "alt_ethernet.c"
+                 , "GMAC_CONFIG status after eth_start:  0x%08x\n", stat );
+    fflush(
+# 599 "alt_ethernet.c" 3
+          stderr
+# 599 "alt_ethernet.c"
+                );
+
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x18))))))))));
+    fprintf(
+# 603 "alt_ethernet.c" 3
+           stderr
+# 603 "alt_ethernet.c"
+                 , "DMA_OPMODE status after eth_start:  0x%08x\n", stat );
+    fflush(
+# 604 "alt_ethernet.c" 3
+          stderr
+# 604 "alt_ethernet.c"
+                );
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x14)))))))))));
+    fprintf(
+# 607 "alt_ethernet.c" 3
+           stderr
+# 607 "alt_ethernet.c"
+                 , "DMA_STATUS status after eth_start:  0x%08x\n", stat );
+    fflush(
+# 608 "alt_ethernet.c" 3
+          stderr
+# 608 "alt_ethernet.c"
+                );
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x10))))))))));
+    fprintf(
+# 611 "alt_ethernet.c" 3
+           stderr
+# 611 "alt_ethernet.c"
+                 ,"DBG: Transmit descriptor addr to be read from dma after eth_start is 0x%08x !\n",stat);
+    fflush(
+# 612 "alt_ethernet.c" 3
+          stderr
+# 612 "alt_ethernet.c"
+                );
+
+    stat = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0xc))))))))));
+    fprintf(
+# 615 "alt_ethernet.c" 3
+           stderr
+# 615 "alt_ethernet.c"
+                 ,"DBG: the RX descriptor addr previously set to dma after eth_start is 0x%08x !\n",stat);
+    fflush(
+# 616 "alt_ethernet.c" 3
+          stderr
+# 616 "alt_ethernet.c"
+                );
+
 
 }
 
@@ -12234,28 +12474,28 @@ alt_eth_set_reset_state_t alt_eth_get_software_reset_status(void* virtual_base, 
     {
         bitstatus = ALT_ETH_SET;
         fprintf(
-# 721 "alt_ethernet.c" 3
+# 811 "alt_ethernet.c" 3
                stderr
-# 721 "alt_ethernet.c"
+# 811 "alt_ethernet.c"
                      , "SW reset status: still in set mode %x at reg_addr %x\n",rval, reg_addr );
         fflush(
-# 722 "alt_ethernet.c" 3
+# 812 "alt_ethernet.c" 3
               stderr
-# 722 "alt_ethernet.c"
+# 812 "alt_ethernet.c"
                     );
     }
     else
     {
         bitstatus = ALT_ETH_RESET;
         fprintf(
-# 727 "alt_ethernet.c" 3
+# 817 "alt_ethernet.c" 3
                stderr
-# 727 "alt_ethernet.c"
+# 817 "alt_ethernet.c"
                      , "SW reset status: in reset mode %x at reg_addr %x\n",rval, reg_addr );
         fflush(
-# 728 "alt_ethernet.c" 3
+# 818 "alt_ethernet.c" 3
               stderr
-# 728 "alt_ethernet.c"
+# 818 "alt_ethernet.c"
                     );
 
     }
@@ -12284,14 +12524,14 @@ ALT_STATUS_CODE alt_eth_software_reset(void* virtual_base, uint32_t instance)
         }
     }
     fprintf(
-# 755 "alt_ethernet.c" 3
+# 845 "alt_ethernet.c" 3
            stderr
-# 755 "alt_ethernet.c"
+# 845 "alt_ethernet.c"
                  , "Software Reset: loop time i is %d \n" , i );
     fflush(
-# 756 "alt_ethernet.c" 3
+# 846 "alt_ethernet.c" 3
           stderr
-# 756 "alt_ethernet.c"
+# 846 "alt_ethernet.c"
                 );
     if (i==10) { return (-1); }
 
@@ -12319,8 +12559,20 @@ uint32_t alt_eth_dma_get_status_reg(void* virtual_base, uint32_t instance)
 alt_eth_set_reset_state_t alt_eth_dma_check_status_reg(void* virtual_base, uint32_t dma_bit_mask, uint32_t instance)
 {
     alt_eth_set_reset_state_t bitstatus = ALT_ETH_RESET;
-
+    uint32_t check_status;
     if (instance > 2) { return bitstatus; }
+    check_status = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x14))))))))))) & dma_bit_mask;
+    fprintf(
+# 876 "alt_ethernet.c" 3
+           stderr
+# 876 "alt_ethernet.c"
+                 , "DMA_STATUS BIT ST is 0x%08x \n" , check_status );
+    fflush(
+# 877 "alt_ethernet.c" 3
+          stderr
+# 877 "alt_ethernet.c"
+                );
+
 
     if ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x14))))))))))) & dma_bit_mask)
     {
@@ -12366,6 +12618,20 @@ void alt_eth_dma_flush_tx_fifo(void* virtual_base, uint32_t instance)
 
 
     ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x18)))))))))) = ((*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x18))))))))))) | (0x00100000))));
+
+    while( (*((volatile uint32_t *) (((virtual_base)+((uint32_t)((((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x18))))))))))) & (uint32_t)(0x00100000)) {
+        fprintf(
+# 926 "alt_ethernet.c" 3
+               stderr
+# 926 "alt_ethernet.c"
+                     , "FIFO not flushed yet and bit not cleared! \n");
+        fflush(
+# 927 "alt_ethernet.c" 3
+              stderr
+# 927 "alt_ethernet.c"
+                    );
+   }
+
 }
 
 alt_eth_set_reset_state_t alt_eth_dma_get_tx_fifo_flush_state(void* virtual_base, uint32_t instance)
@@ -12476,12 +12742,48 @@ void alt_eth_dma_set_tx_desc_addr(void* virtual_base, uint32_t tx_desc_list_addr
 {
     if (instance > 2) { return; }
 
+    fprintf(
+# 1040 "alt_ethernet.c" 3
+           stderr
+# 1040 "alt_ethernet.c"
+                 ,"DBG: the TX descriptor addr to be set to dma is 0x%08x !\n",tx_desc_list_addr);
+    fflush(
+# 1041 "alt_ethernet.c" 3
+          stderr
+# 1041 "alt_ethernet.c"
+                );
+    uint32_t rdval;
+
+
     (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x10))))))))) = (tx_desc_list_addr));
+    rdval = (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x10))))))))));
+    fprintf(
+# 1047 "alt_ethernet.c" 3
+           stderr
+# 1047 "alt_ethernet.c"
+                 ,"DBG: double check the descriptor addr to be read from dma is 0x%08x !\n",rdval);
+    fflush(
+# 1048 "alt_ethernet.c" 3
+          stderr
+# 1048 "alt_ethernet.c"
+                );
 }
 
 void alt_eth_dma_set_rx_desc_addr(void* virtual_base, uint32_t rx_desc_list_addr, uint32_t instance)
 {
     if (instance > 2) { return; }
+    fprintf(
+# 1054 "alt_ethernet.c" 3
+           stderr
+# 1054 "alt_ethernet.c"
+                 ,"DBG: the RX descriptor addr to be set to dma is 0x%08x !\n",rx_desc_list_addr);
+    fflush(
+# 1055 "alt_ethernet.c" 3
+          stderr
+# 1055 "alt_ethernet.c"
+                );
+
+
 
     (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0xc))))))))) = (rx_desc_list_addr));
 }
@@ -12500,28 +12802,46 @@ void alt_eth_dma_resume_dma_rx(void* virtual_base, uint32_t instance)
     (*((volatile uint32_t *) (((virtual_base)+((uint32_t)(((uint32_t)(( ( 0x04000000 ) - 1 )))&(uint32_t)(((void *) ((((char *) ((Alt_Emac_Dma_Grp_Addr[instance]))) + 0x8))))))))) = (0));
 }
 
-ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac)
+ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base, void* dma_virtual_base, uint8_t * pkt, uint32_t len, uint32_t first, uint32_t last, alt_eth_emac_instance_t * emac)
 {
     alt_eth_dma_desc_t *tx_desc;
     int32_t index=0;
     unsigned int i;
-    int32_t paranoid=4 +1;
+    int32_t paranoid=2 +1;
+    uint32_t physical_addr;
 
     tx_desc = &emac->tx_desc_ring[emac->tx_current_desc_number];
+    physical_addr = (emac->tx_desc_ring[emac->tx_current_desc_number]).buffer1_addr;
+    fprintf(
+# 1086 "alt_ethernet.c" 3
+           stderr
+# 1086 "alt_ethernet.c"
+                 ,"DBG: descriptor virtual address and what it has are  0x%08x and  0x%08x  !\n", (uint32_t)tx_desc, (uint32_t)physical_addr);
+    fflush(
+# 1087 "alt_ethernet.c" 3
+          stderr
+# 1087 "alt_ethernet.c"
+                );
+
+
+
+
+    uint32_t *p = (uint32_t *)emac;
+    uint32_t n = sizeof(*emac) / sizeof(uint32_t);
 
 
     if (tx_desc->status & ((uint32_t)0x80000000))
     {
 
         fprintf(
-# 977 "alt_ethernet.c" 3
+# 1099 "alt_ethernet.c" 3
                stderr
-# 977 "alt_ethernet.c"
+# 1099 "alt_ethernet.c"
                      ,"No free tx descriptors!\n");
         fflush(
-# 978 "alt_ethernet.c" 3
+# 1100 "alt_ethernet.c" 3
               stderr
-# 978 "alt_ethernet.c"
+# 1100 "alt_ethernet.c"
                     );
         return((-1));
     }
@@ -12536,34 +12856,34 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
     for (i = 0; i < len; i++)
     {
         *(uint8_t *)(emac->tx_buf + (emac->tx_current_desc_number * 128) + i) = *(pkt + i);
-        fprintf(
-# 992 "alt_ethernet.c" 3
-               stderr
-# 992 "alt_ethernet.c"
-                     ,"DBG: the byte copied is %c !\n",*(pkt+i));
-        fflush(
-# 993 "alt_ethernet.c" 3
-              stderr
-# 993 "alt_ethernet.c"
-                    );
+
+
     }
-
-
-    tx_desc->buffer1_addr = (uint32_t)&emac->tx_buf[emac->tx_current_desc_number * 128];
+# 1126 "alt_ethernet.c"
+    tx_desc->buffer1_addr = (uint32_t)&emac->tx_buf[emac->tx_current_desc_number * 128]-(uint32_t)dma_virtual_base+(uint32_t)(0xFFFF0000);
         fprintf(
-# 998 "alt_ethernet.c" 3
+# 1127 "alt_ethernet.c" 3
                stderr
-# 998 "alt_ethernet.c"
+# 1127 "alt_ethernet.c"
                      ,"DBG: the buffer1_addr is %x !\n", tx_desc->buffer1_addr);
         fflush(
-# 999 "alt_ethernet.c" 3
+# 1128 "alt_ethernet.c" 3
               stderr
-# 999 "alt_ethernet.c"
+# 1128 "alt_ethernet.c"
                     );
 
     tx_desc->control_buffer_size = (len & ((uint32_t)0x00001FFF));
-
-
+        fprintf(
+# 1131 "alt_ethernet.c" 3
+               stderr
+# 1131 "alt_ethernet.c"
+                     ,"DBG: the control_buffer_size is %x !\n", tx_desc->control_buffer_size);
+        fflush(
+# 1132 "alt_ethernet.c" 3
+              stderr
+# 1132 "alt_ethernet.c"
+                    );
+# 1142 "alt_ethernet.c"
     tx_desc->status = ((uint32_t)0x00100000);
 
 
@@ -12571,12 +12891,12 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
 
 
     if (last) { tx_desc->status |= ( ((uint32_t)0x20000000) | ((uint32_t)0x40000000)); }
-# 1021 "alt_ethernet.c"
+# 1159 "alt_ethernet.c"
     if (last) { index = emac->tx_current_desc_number; }
 
 
     emac->tx_current_desc_number = (emac->tx_current_desc_number + 1);
-    if (emac->tx_current_desc_number >= 4) { emac->tx_current_desc_number=0; }
+    if (emac->tx_current_desc_number >= 2) { emac->tx_current_desc_number=0; }
 
 
     if (last)
@@ -12591,19 +12911,19 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
 
 
                 fprintf(
-# 1039 "alt_ethernet.c" 3
+# 1177 "alt_ethernet.c" 3
                        stderr
-# 1039 "alt_ethernet.c"
+# 1177 "alt_ethernet.c"
                              ,"Send packet error!\n");
                 fflush(
-# 1040 "alt_ethernet.c" 3
+# 1178 "alt_ethernet.c" 3
                       stderr
-# 1040 "alt_ethernet.c"
+# 1178 "alt_ethernet.c"
                             );
 
                 alt_eth_dma_set_tx_state(virtual_base,ALT_ETH_DISABLE, emac->instance);
                 alt_eth_dma_flush_tx_fifo(virtual_base,emac->instance);
-                alt_eth_setup_txdesc(virtual_base,emac);
+                alt_eth_setup_txdesc(virtual_base,dma_virtual_base,emac);
                 alt_eth_dma_set_tx_state(virtual_base,ALT_ETH_ENABLE, emac->instance);
                 return (-1);
             }
@@ -12617,8 +12937,9 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
 
 
             index--;
-            if (index < 0) { index=4 -1; }
+            if (index < 0) { index=2 -1; }
         }
+
 
 
         if (alt_eth_dma_check_status_reg(virtual_base,0x00700000,emac->instance))
@@ -12630,30 +12951,80 @@ ALT_STATUS_CODE alt_eth_send_packet(void* virtual_base,uint8_t * pkt, uint32_t l
             alt_eth_dma_resume_dma_tx(virtual_base,emac->instance);
         }
     }
+# 1229 "alt_ethernet.c"
+    for (i = 0; i < n; i++) {
+        fprintf(
+# 1230 "alt_ethernet.c" 3
+               stderr
+# 1230 "alt_ethernet.c"
+                     , "DBG[%zu]: 0x%08x\n", i, p[i]);
+        fflush(
+# 1231 "alt_ethernet.c" 3
+              stderr
+# 1231 "alt_ethernet.c"
+                    );
+    }
 
+    alt_eth_start(virtual_base,emac->instance);
+
+
+    physical_addr=alt_eth_dma_get_curr_tx_desc_addr(virtual_base,emac->instance);
     fprintf(
-# 1072 "alt_ethernet.c" 3
+# 1238 "alt_ethernet.c" 3
            stderr
-# 1072 "alt_ethernet.c"
-                 ,"Send packet SUCCESS!\n");
+# 1238 "alt_ethernet.c"
+                 , "ST: current tx desc addr is  0x%08x\n", physical_addr);
     fflush(
-# 1073 "alt_ethernet.c" 3
+# 1239 "alt_ethernet.c" 3
           stderr
-# 1073 "alt_ethernet.c"
+# 1239 "alt_ethernet.c"
+                );
+    physical_addr=alt_eth_dma_get_curr_rx_desc_addr(virtual_base,emac->instance);
+    fprintf(
+# 1241 "alt_ethernet.c" 3
+           stderr
+# 1241 "alt_ethernet.c"
+                 , "ST: current rx desc addr is  0x%08x\n", physical_addr);
+    fflush(
+# 1242 "alt_ethernet.c" 3
+          stderr
+# 1242 "alt_ethernet.c"
+                );
+    physical_addr=alt_eth_dma_get_curr_tx_buff_addr(virtual_base,emac->instance);
+    fprintf(
+# 1244 "alt_ethernet.c" 3
+           stderr
+# 1244 "alt_ethernet.c"
+                 , "ST: current tx buff addr is  0x%08x\n", physical_addr);
+    fflush(
+# 1245 "alt_ethernet.c" 3
+          stderr
+# 1245 "alt_ethernet.c"
+                );
+    physical_addr=alt_eth_dma_get_curr_rx_buff_addr(virtual_base,emac->instance);
+    fprintf(
+# 1247 "alt_ethernet.c" 3
+           stderr
+# 1247 "alt_ethernet.c"
+                 , "ST: current rx buff addr is  0x%08x\n", physical_addr);
+    fflush(
+# 1248 "alt_ethernet.c" 3
+          stderr
+# 1248 "alt_ethernet.c"
                 );
 
 
     return 0;
 }
 
-ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac)
+ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,void* dma_virtual_base,uint8_t * pkt, uint32_t * len, alt_eth_emac_instance_t * emac)
 {
     static int numrxpackets=0;
     alt_eth_dma_desc_t * desc;
     uint32_t size=0,rx_search_desc_number,packet_end=0,packet_start=0,wrap,i;
 
     if (emac->instance > 2) { return (-1); }
-# 1099 "alt_ethernet.c"
+# 1274 "alt_ethernet.c"
     rx_search_desc_number=emac->rx_processed_desc_number;
     wrap=rx_search_desc_number;
     desc=&emac->rx_desc_ring[rx_search_desc_number];
@@ -12668,11 +13039,11 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
         };
 
         rx_search_desc_number++;
-        if (rx_search_desc_number == 4) { rx_search_desc_number = 0; }
+        if (rx_search_desc_number == 2) { rx_search_desc_number = 0; }
         desc=&emac->rx_desc_ring[rx_search_desc_number];
         if (rx_search_desc_number==wrap) {
            null_printf("Error: Rx buffer wrap, End of Packet not found.\n");
-           alt_eth_reinit_rxdesc(virtual_base,emac);
+           alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
            return (-1);
         }
     }
@@ -12684,7 +13055,7 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
     if (packet_start != 1)
     {
         null_printf("Rx Packet Error, %d Packet Starts found\n",packet_start);
-        alt_eth_reinit_rxdesc(virtual_base,emac);
+        alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
         return (-1);
     }
 
@@ -12692,14 +13063,14 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
     {
         null_printf("Rx Unavailable Error\n");
         alt_eth_dma_clear_status_bits(virtual_base,0x00000080, emac->instance);
-        alt_eth_reinit_rxdesc(virtual_base,emac);
+        alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
         return (-1);
     }
 
     if (alt_eth_dma_check_status_reg(virtual_base,0x00000010, emac->instance))
     {
         null_printf("Rx OverFlow Error\n");
-        alt_eth_reinit_rxdesc(virtual_base,emac);
+        alt_eth_reinit_rxdesc(virtual_base,dma_virtual_base,emac);
         alt_eth_dma_clear_status_bits(virtual_base,0x00000010, emac->instance);
         return (-1);
     }
@@ -12709,7 +13080,7 @@ ALT_STATUS_CODE alt_eth_get_packet(void* virtual_base,uint8_t * pkt, uint32_t * 
     while ((desc->status & ((uint32_t)0x80000000))==0)
     {
         emac->rx_processed_desc_number++;
-        if (emac->rx_processed_desc_number == 4) { emac->rx_processed_desc_number = 0; }
+        if (emac->rx_processed_desc_number == 2) { emac->rx_processed_desc_number = 0; }
 
         if (desc->status & ((uint32_t)0x00000100))
         {

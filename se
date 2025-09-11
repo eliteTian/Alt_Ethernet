@@ -1,3 +1,6 @@
 scp -c aes256-ctr main.c alt_ethernet.h alt_ethernet.c socal.h alt_eth_phy_ksz9031.h detach alt_eth_phy_ksz9031.c  root@192.168.1.64:/home/root/hufei_eth_user
 screen -S nano -X stuff $'cd /home/root/hufei_eth_user\n'
 screen -S nano -X stuff $'./detach\n'
+
+scp DBGstruct.log hufei@192.168.1.72:/home/hufei/Downloads
+

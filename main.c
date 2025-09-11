@@ -32,6 +32,7 @@ int main(int argc, char **argv) {
 	int fd;
 	uint32_t  gmac_version;
 	uint32_t  stat;
+    uint32_t  i;
 
 	// map the address space for the LED registers into user space so we can interact with them.
 	// we'll actually map in the entire CSR span of the HPS since we want to access various registers within that span
@@ -75,11 +76,11 @@ int main(int argc, char **argv) {
     //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_EMAC0_GMAC_SGMII_RGMII_SMII_CTL_STAT_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
     //printf( "SUCCESS: gmac eth0 link state is 0x %x\n",stat );
 
-    //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
-    //printf( "SUCCESS: system manager emac group's ctrl register is 0x %x\n",stat );
+    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_CTL_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    printf( "SUCCESS: system manager emac group's ctrl register is 0x %x\n",stat );
 
-    //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_L3MST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
-    //printf( "SUCCESS: system manager emac group's L3MST register is 0x %x\n",stat );
+    stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_SYSMGR_EMAC_L3MST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
+    printf( "SUCCESS: system manager emac group's L3MST register is 0x %x\n",stat );
 
     //stat =  alt_read_word ( virtual_base + ( ( uint32_t )( ALT_RSTMGR_PERMODRST_ADDR ) & ( uint32_t )( HW_REGS_MASK ) ) );
     //printf( "SUCCESS: reset manager PERMODRST is 0x %x\n",stat );
@@ -123,10 +124,17 @@ int main(int argc, char **argv) {
     alt_eth_dma_mac_config(virtual_base,dma_virtual_base, emac1);
     //send packet
     printf( "Hufei: get ready to send packet\n" );
-    alt_eth_send_packet(virtual_base, test_frame, 64, 1, 1, emac1);
+    alt_eth_send_packet(virtual_base, dma_virtual_base, test_frame, 64, 1, 1, emac1);
     printf( "Hufei: packet sent, check on wireshark\n" );
 
+    uint32_t *p = (uint32_t *)emac1;
+    uint32_t n = sizeof(*emac1) / sizeof(uint32_t);
 
+
+    for (i = 0; i < n; i++) {
+        fprintf(stderr, "After packet sent supposedly: DBG[%zu]: 0x%08x\n", i, p[i]);
+        fflush(stderr);
+    }
 
     //alt_eth_dma_mac_config
 
